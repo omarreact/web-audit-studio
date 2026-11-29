@@ -44,7 +44,7 @@ def run():
         page.route('https://cdn.tailwindcss.com/**',lambda r:r.abort())
         page.route('https://cdnjs.cloudflare.com/**',lambda r:r.abort())
         errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-        page.goto('http://127.0.0.1:8765/',wait_until='domcontentloaded')
+        page.goto('http://127.0.0.1:8765/studio.html',wait_until='domcontentloaded')
         page.wait_for_timeout(500)
         assert page.locator('#scanBtn').count()==1
         assert not errors, f'Javascript errors: {errors}'

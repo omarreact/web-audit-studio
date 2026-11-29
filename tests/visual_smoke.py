@@ -15,7 +15,7 @@ def test_demo_viewports():
             page.route('https://cdn.tailwindcss.com/**', lambda route: route.abort())
             page.route('https://cdnjs.cloudflare.com/**', lambda route: route.abort())
             # Test local bundled CSS and scripts in a single origin; no live website is fetched.
-            page.goto('http://127.0.0.1:8000/', wait_until='domcontentloaded')
+            page.goto('http://127.0.0.1:8000/studio.html', wait_until='domcontentloaded')
             page.locator('#demoBtn').click()
             assert page.locator('#stats').inner_text() == '2 pages · 1/1 assets · 0 errors'
             page.locator('#aiAnalyzeBtn').click()

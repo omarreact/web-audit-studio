@@ -11,7 +11,7 @@ client=TestClient(app.app)
 
 def test_status():
     assert client.get('/api/auto-download/status').json()['enabled']
-    assert client.get('/').text.find('automaticDownloadBtn')>=0
+    assert client.get('/studio.html').text.find('automaticDownloadBtn')>=0
 
 def test_automatic_archive():
     fixtures={

@@ -78,7 +78,7 @@ def test_app_demo_and_native_zip():
   with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,args=['--no-sandbox'],**LAUNCH)
     page=browser.new_page(accept_downloads=True)
-    html=(ROOT/'index.html').read_text()
+    html=(ROOT/'studio.html').read_text()
     # No external requests or file:// navigation; DOM loaded in memory.
     import re
     html=re.sub(r'<script[^>]+src="[^"]+"[^>]*></script>','',html)
@@ -93,7 +93,7 @@ def test_app_demo_and_native_zip():
       threading.Thread(target=server.serve_forever,daemon=True).start()
       page.route('https://cdn.tailwindcss.com/**',lambda route:route.abort())
       page.route('https://cdnjs.cloudflare.com/**',lambda route:route.abort())
-      page.goto(f'http://127.0.0.1:{server.server_port}/',wait_until='domcontentloaded')
+      page.goto(f'http://127.0.0.1:{server.server_port}/studio.html',wait_until='domcontentloaded')
     else:
       # The hosted execution sandbox blocks all loopback navigation, so mount
       # source in a browser DOM directly for the local component test instead.

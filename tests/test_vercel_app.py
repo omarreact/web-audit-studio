@@ -12,7 +12,12 @@ def test_frontend_and_assets():
     for route in ('/', '/index.html', '/single-file.html', '/tools.html', '/studio.html', '/website-audit.html', '/ai-analysis.html', '/website-editor.html', '/html-converter.html', '/wordpress-converter.html', '/nextjs-converter.html', '/website-export.html', '/api-intelligence.html', '/assets/api-intelligence.js', '/assets/app.js', '/assets/organized-export.js', '/vendor/jszip.min.js', '/health'):
         r = client.get(route)
         assert r.status_code == 200, route
-    assert 'Web Audit Studio' in client.get('/').text
+    assert 'assets/save.js' in client.get('/').text
+    assert 'tools.html' in client.get('/').text
+    assert 'demoBtn' in client.get('/studio.html').text
+    assert 'api-intelligence.html' in client.get('/tools.html').text
+    for path, mode in [('website-audit','audit'), ('ai-analysis','analysis'), ('website-editor','editor'), ('html-converter','html'), ('wordpress-converter','wordpress'), ('nextjs-converter','next'), ('website-export','export')]:
+        assert f'data-tool="{mode}"' in client.get('/'+path+'.html').text
     assert client.get('/services/analyzer/app.py').status_code == 404
 
 def test_unconfigured_capture(monkeypatch):

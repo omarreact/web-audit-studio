@@ -101,7 +101,7 @@ def test_next_html_wordpress_exports_remain_independent():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True,args=['--no-sandbox'],**LAUNCH)
         page=browser.new_page(accept_downloads=True,viewport={'width':390,'height':844})
-        html=(ROOT/'index.html').read_text()
+        html=(ROOT/'studio.html').read_text()
         html=re.sub(r'<script[^>]+src="[^"]+"[^>]*></script>','',html)
         html=re.sub(r'<link rel="stylesheet"[^>]*>','',html)
         # The CI browser can crash when a sandboxed about:blank preview iframe navigates.

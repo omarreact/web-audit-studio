@@ -55,7 +55,7 @@ def test_app_html_export_with_legacy_options():
     import re
     with sync_playwright() as p:
         browser=launch(p); page=browser.new_page(accept_downloads=True)
-        html=(ROOT/'index.html').read_text()
+        html=(ROOT/'studio.html').read_text()
         html=re.sub(r'<script[^>]+src="[^"]+"[^>]*></script>','',html)
         html=re.sub(r'<link rel="stylesheet"[^>]*>','',html)
         # The export test does not test preview navigation. A passive element avoids
