@@ -36,3 +36,7 @@ python -m http.server 8000
 ```
 
 Vercel-এ আগের মতো `app.py` দিয়ে পুরনো স্টুডিও ও ক্যাপচার API চালু থাকে। হোমপেজ এখন নতুন সেভ স্ক্রিন।
+
+## Focused tools
+
+Open [All tools](tools.html) for separate audit, API intelligence, AI analysis, editor, HTML, WordPress, Next.js and export pages. The root downloader stays simple. Each focused Studio page shares the original application engine and has its own in-memory capture; use ZIP import/export to transfer data between pages. Regenerate the focused pages after editing `studio.html` with `node tools/build-tool-pages.cjs`. The legacy portable build is generated from `studio.html`, not the downloader.

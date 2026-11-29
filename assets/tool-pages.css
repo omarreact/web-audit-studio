@@ -1,0 +1,13 @@
+/* Presentation-only modes. Keep shared DOM contracts for the legacy engine. */
+.tool-nav{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem}.tool-nav a{color:inherit;text-decoration:none;border:1px solid #52647b;border-radius:8px;padding:.5rem .75rem;font-size:.875rem}.tool-nav a:hover,.tool-nav a:focus-visible{outline:2px solid #38bdf8}.tool-note{font-size:.85rem;color:inherit;opacity:.85;margin:.5rem 0 1rem}
+html:not([data-tool="audit"]) #toolStack>section:first-child{display:none!important}
+#toolStack{grid-template-columns:minmax(0,1fr)!important}
+html:not([data-tool="analysis"]):not([data-tool="html"]):not([data-tool="wordpress"]):not([data-tool="next"]) #aiIntelligence{display:none!important}
+html:not([data-tool="editor"]):not([data-tool="audit"]) #toolWorkspace{display:none!important}
+html:not([data-tool="export"]) #toolExports{display:none!important}
+html[data-tool="audit"] #toolWorkspace>.layout{display:block;height:auto;min-height:0}
+html[data-tool="audit"] #toolWorkspace .explorer,html[data-tool="audit"] #toolWorkspace .editorwrap,html[data-tool="audit"] #toolWorkspace [data-panel="preview"],html[data-tool="audit"] #toolWorkspace [data-panel="assets"],html[data-tool="audit"] #previewPanel,html[data-tool="audit"] #assetsPanel,html[data-tool="audit"] #searchBtn,html[data-tool="audit"] #newFileBtn,html[data-tool="audit"] #saveBtn{display:none!important}
+html[data-tool="audit"] #toolWorkspace .inspector{max-height:none;border:0}
+html[data-tool="analysis"] #downloadSafeHtml,html[data-tool="analysis"] #downloadNativeNext,html[data-tool="analysis"] #downloadEditableWp{display:none!important}
+html[data-tool="html"] #downloadNativeNext,html[data-tool="html"] #downloadEditableWp,html[data-tool="wordpress"] #downloadSafeHtml,html[data-tool="wordpress"] #downloadNativeNext,html[data-tool="next"] #downloadSafeHtml,html[data-tool="next"] #downloadEditableWp{display:none!important}
+html[data-tool="html"] #aiTargetStack,html[data-tool="wordpress"] #aiTargetStack,html[data-tool="next"] #aiTargetStack{pointer-events:none;opacity:.75}

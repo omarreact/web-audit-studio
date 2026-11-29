@@ -9,7 +9,7 @@ from services import capture
 client = TestClient(unified.app)
 
 def test_frontend_and_assets():
-    for route in ('/', '/index.html', '/single-file.html', '/assets/app.js', '/assets/organized-export.js', '/vendor/jszip.min.js', '/health'):
+    for route in ('/', '/index.html', '/single-file.html', '/tools.html', '/studio.html', '/website-audit.html', '/ai-analysis.html', '/website-editor.html', '/html-converter.html', '/wordpress-converter.html', '/nextjs-converter.html', '/website-export.html', '/api-intelligence.html', '/assets/api-intelligence.js', '/assets/app.js', '/assets/organized-export.js', '/vendor/jszip.min.js', '/health'):
         r = client.get(route)
         assert r.status_code == 200, route
     assert 'Web Audit Studio' in client.get('/').text
@@ -34,6 +34,7 @@ def test_authorization_and_robots(monkeypatch):
         result = client.post('/api/capture',headers=headers,json={'url':'https://example.com/'})
         assert result.status_code == 200
         assert base64.b64decode(result.json()['base64']) == b'<h1>Fixture</h1>'
+        assert result.json()['headers'] == {}
 
 def test_private_dns_rejected():
     with patch.object(capture.socket, 'getaddrinfo', return_value=[(2,1,6,'',('127.0.0.1',443))]):

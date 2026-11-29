@@ -71,7 +71,7 @@ class PinnedHTTPS(http.client.HTTPSConnection):
             raw.close()
             raise
 
-def download(url, hosts, limit):
+def download(url, hosts, limit, header_sink=None):
     u = validate_url(url, hosts)
     ip = public_ip(u.hostname)
     conn = PinnedHTTPS(u.hostname, ip)
@@ -81,6 +81,11 @@ def download(url, hosts, limit):
         conn.request('GET', path, headers={'User-Agent': AGENT + '/1.0', 'Accept': '*/*', 'Accept-Encoding': 'identity', 'Connection': 'close'})
         response = conn.getresponse()
         status = response.status
+        if header_sink is not None:
+            for name in ('Server', 'X-Powered-By', 'Content-Type', 'Strict-Transport-Security', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Access-Control-Allow-Origin', 'Cache-Control', 'Via'):
+                value = response.getheader(name)
+                if value:
+                    header_sink[name.lower()] = ''.join(c if 32 <= ord(c) < 127 else ' ' for c in value)[:240]
         if 300 <= status < 400:
             raise HTTPException(403, 'Redirect not followed; use the authorized canonical URL')
         if status != 200:
@@ -134,10 +139,11 @@ def capture(data: CaptureInput, request: Request):
         raise HTTPException(401, 'A valid server capture access token is required')
     u = validate_url(data.url, hosts)
     rules = robots(data.url, hosts)
+    captured_headers = {}
     if u.path == '/robots.txt' and not u.query:
         content_type, raw = 'text/plain; charset=utf-8', rules
     else:
-        code, content_type, raw = download(data.url, hosts, MAX_BYTES)
+        code, content_type, raw = download(data.url, hosts, MAX_BYTES, header_sink=captured_headers)
         if code != 200:
             raise HTTPException(404 if code == 404 else 502, 'Upstream HTTP ' + str(code))
-    return JSONResponse({'url': data.url, 'contentType': content_type, 'base64': base64.b64encode(raw).decode('ascii')}, headers={'Cache-Control':'no-store'})
+    return JSONResponse({'url': data.url, 'contentType': content_type, 'headers': captured_headers, 'base64': base64.b64encode(raw).decode('ascii')}, headers={'Cache-Control':'no-store'})
