@@ -29,3 +29,7 @@ def homepage():
 @app.get('/single-file.html', include_in_schema=False)
 def portable():
     return FileResponse(ROOT / 'single-file.html', media_type='text/html')
+
+@app.get('/api-intelligence.html', include_in_schema=False)
+def api_intelligence_page():
+    return FileResponse(ROOT / 'api-intelligence.html', media_type='text/html')
