@@ -12,7 +12,11 @@ $("capture").addEventListener("click",async()=>{
     const origin=authorized(), url=$("base").value;
     if(!token)throw Error("Capture token required.");
     $("capture").disabled=true;notice("Capturing authorized page...");
-    const result=await fetch(new URL("api/capture",location.href),{method:"POST",credentials:"omit",redirect:"error",headers:{"Content-Type":"application/json","X-Audit-Token":token},body:JSON.stringify({url}),signal:AbortSignal.timeout(30000)});
+    const endpoint=new URL("api/capture",location.href);
+    const check=await fetch(new URL("api/capture/status",location.href),{credentials:"omit",redirect:"error",signal:AbortSignal.timeout(8000)});
+    if(!check.ok||!check.headers.get("content-type")?.includes("application/json")||!(await check.json()).enabled)throw Error("Authorized capture service is not configured here. Use offline import.");
+    if($("base").value!==url||!$("permission").checked)throw Error("Capture scope changed.");
+    const result=await fetch(endpoint,{method:"POST",credentials:"omit",redirect:"error",headers:{"Content-Type":"application/json","X-Audit-Token":token},body:JSON.stringify({url}),signal:AbortSignal.timeout(30000)});
     if(!result.ok)throw Error("Capture unavailable or rejected (HTTP "+result.status+"). Import source/HAR instead.");
     const payload=await result.json();
     if($("base").value!==url||!$("permission").checked)throw Error("Capture scope changed.");
