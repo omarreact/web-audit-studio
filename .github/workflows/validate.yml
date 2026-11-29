@@ -22,6 +22,8 @@ jobs:
           node --check assets/html-converter.js
           node --check assets/next-converter.js
           node tools/build-single-file.cjs --check
+          node --check assets/tool-pages.js
+          node tools/build-tool-pages.cjs --check
       - name: Validate API intelligence
         run: |
           node --check assets/api-intelligence.js

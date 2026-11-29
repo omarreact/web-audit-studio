@@ -33,3 +33,17 @@ def portable():
 @app.get('/api-intelligence.html', include_in_schema=False)
 def api_intelligence_page():
     return FileResponse(ROOT / 'api-intelligence.html', media_type='text/html')
+
+# Explicit allowlist; no arbitrary file paths.
+TOOL_PAGES = ["tools.html","studio.html","website-audit.html","ai-analysis.html","website-editor.html","html-converter.html","wordpress-converter.html","nextjs-converter.html","website-export.html"]
+
+from fastapi import Request
+
+def focused_tool_page(request: Request):
+    page = request.url.path.lstrip('/')
+    if page not in TOOL_PAGES:
+        raise HTTPException(404)
+    return FileResponse(ROOT / page, media_type='text/html')
+
+for page in TOOL_PAGES:
+    app.add_api_route('/' + page, focused_tool_page, methods=['GET'], include_in_schema=False)

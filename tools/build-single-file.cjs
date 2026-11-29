@@ -1,8 +1,8 @@
-// Regenerate the portable version from the same UI and modules as index.html.
+// Regenerate the portable version from the same UI and modules as studio.html.
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const source = fs.readFileSync(path.join(root, 'studio.html'), 'utf8');
 const localScripts = new Set([
   'vendor/jszip.min.js','assets/ai-intelligence.js','assets/html-converter.js',
   'assets/next-converter.js','assets/organized-export.js','assets/app.js'
