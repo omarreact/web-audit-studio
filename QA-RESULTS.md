@@ -1,15 +1,17 @@
 # QA status
 
-- Application JS syntax: PASS locally on 2026-11-23 (node --check).
-- Core path safety, URL rewriting, CSS/JS imports and framework export tests: PASS locally on source package (node --test tests/core.test.cjs).
-- Offline JSZip dependency: INCLUDED (v3.10.1).
-- End-to-end browser interaction and responsive visual parity on real source sites: NOT VERIFIED.
-- Cross-origin websites without CORS: NOT SUPPORTED without a separate authorized capture service.
-- Generated native Next.js fixture: typecheck and build passed in GitHub Actions on the pre-consolidation validation branch; recheck on the consolidated PR.
-- Original hosted site source parity: NOT VERIFIED.
-- GitHub Pages deploys automatically from `main`; verify the published revision after merge. No generated conversion ZIP is automatically published.
+Last full local run: 2026-12-02.
 
-CI workflow runs the deterministic core assertions on GitHub Actions; a passing workflow is not a substitute for desktop/mobile browser E2E.
+- JavaScript syntax (23 first-party files): PASS (`npm run lint`).
+- Generated files current (Tailwind CSS, 7 focused tool pages, `single-file.html`): PASS (`npm run check`).
+- Node tests (core, organized export, API intelligence): PASS (`npm test`).
+- SiteForge compiler in Chromium: PASS (`npm run test:siteforge`).
+- Python (API, hardening, auto-download, capture, AI service, Chromium converters): 44 passed (`python -m pytest -q`).
+- Hardened server under uvicorn: all pages load and the demo runs with no CSP violations in Chromium; 404 page, gzip and security headers verified.
+- Docker image: build and container smoke test run in CI (`docker-image` job). Not verified locally on 2026-12-02 because Docker Hub rate-limited the sandbox.
+- Offline JSZip dependency: INCLUDED (v3.10.1).
+- Cross-origin websites without CORS: NOT SUPPORTED in browser-only mode; use the server capture on Vercel/Docker.
+- Original hosted site source parity and real-site visual parity: NOT VERIFIED. Generated conversions need human review before publication.
 
 ## Consolidated validation
 

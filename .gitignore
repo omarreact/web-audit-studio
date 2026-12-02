@@ -11,3 +11,9 @@ __pycache__/
 tests/desktop.png
 tests/mobile.png
 tests/export-*.zip
+.env
+.env.*
+!.env.example
+visual-evidence/
+.venv/
+venv/

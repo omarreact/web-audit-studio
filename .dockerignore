@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+tests
+visual-evidence
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.env
+.env.*
+!.env.example
+*.log
+siteforge/test-compile.mjs

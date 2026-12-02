@@ -10,9 +10,11 @@ const localScripts = new Set([
 let result = source.replace(/<script src="([^"]+)"(?: defer)?><\/script>/g, (tag, file) => {
   if (!localScripts.has(file)) return tag;
   return '<script>\n' + fs.readFileSync(path.join(root, file), 'utf8').replace(/<\/script/gi, '<\\/script') + '\n</script>';
-}).replace('<link rel="stylesheet" href="assets/app.css">',
+}).replace('<link rel="stylesheet" href="assets/tailwind.css">',
+  '<style>\n' + fs.readFileSync(path.join(root, 'assets/tailwind.css'), 'utf8').replace(/<\/style/gi, '<\\/style') + '\n</style>')
+  .replace('<link rel="stylesheet" href="assets/app.css">',
   '<style>\n' + fs.readFileSync(path.join(root, 'assets/app.css'), 'utf8').replace(/<\/style/gi, '<\\/style') + '\n</style>');
-if (/src="(?:assets|vendor)\//.test(result) || /href="assets\/app.css"/.test(result)) {
+if (/src="(?:assets|vendor)\//.test(result) || /href="assets\/(?:app|tailwind)\.css"/.test(result)) {
   throw Error('A local application dependency was not embedded');
 }
 const target = path.join(root, 'single-file.html');

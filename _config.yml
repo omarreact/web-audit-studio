@@ -1,0 +1,20 @@
+# GitHub Pages (Jekyll): publish only the static UI, never backend code, tests or tooling.
+include: []
+exclude:
+  - app.py
+  - requirements*.txt
+  - services/
+  - tests/
+  - tools/
+  - types/
+  - wordpress/
+  - cloudflare/
+  - node_modules/
+  - package.json
+  - package-lock.json
+  - tailwind.config.cjs
+  - assets/tailwind.src.css
+  - Dockerfile
+  - docker-compose.yml
+  - pytest.ini
+  - "*.md"
