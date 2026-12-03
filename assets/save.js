@@ -19,9 +19,10 @@
     .then(r => (r.ok ? r.json() : null)).catch(() => null)
     .then(s => {
       if (s && s.enabled) {
-        transportLimit = s.maxBytes;
-        transport = SiteMirror.proxyTransport('api/proxy', s.maxBytes);
-        $('transportNote').textContent = 'সার্ভার মোড: যে কোনো পাবলিক সাইট। প্রতি ফাইলের সীমা ' + Math.round(s.maxBytes / 1048576) + ' MB; বড় ভিডিওর জন্য Chrome এক্সটেনশন ব্যবহার করুন।';
+        // Files above the per-response size are fetched in parts, up to maxTotalBytes.
+        transportLimit = Math.max(s.maxBytes, s.parts ? s.maxTotalBytes || 0 : 0);
+        transport = SiteMirror.proxyTransport('api/proxy', s.maxBytes, transportLimit);
+        $('transportNote').textContent = 'সার্ভার মোড: যে কোনো পাবলিক সাইট। প্রতি ফাইলের সীমা ' + Math.round(transportLimit / 1048576) + ' MB; আরও বড় ভিডিওর জন্য Chrome এক্সটেনশন ব্যবহার করুন।';
       } else {
         transport = SiteMirror.directTransport(fetch.bind(window), 100 * 1024 * 1024);
         $('transportNote').textContent = 'ব্রাউজার মোড: শুধু যে সাইট CORS অনুমতি দেয়। সব সাইটের জন্য Chrome এক্সটেনশন নিন।';

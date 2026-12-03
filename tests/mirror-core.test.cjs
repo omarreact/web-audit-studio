@@ -45,3 +45,30 @@ test('url keys and relative paths', () => {
   assert.equal(m.kindOf('https://x.com/a.json', ''), 'data');
   assert.ok(VERSION);
 });
+
+test('root-relative and Next.js chunk paths are found in script text, including JSON-escaped payloads', () => {
+  const text = 'self.__next_f.push([1,"2:I[\\"/_next/static/chunks/a-1.js\\",\\"/_next/static/media/x.svg\\"]"]); u="//cdn.x/y.js"; v="/api/thing"; w=["static/chunks/b.js","static/css/c.css"]';
+  assert.deepEqual(m.rootRelUrlsInText(text), ['/_next/static/chunks/a-1.js', '/_next/static/media/x.svg', '/_next/static/chunks/b.js', '/_next/static/css/c.css']);
+});
+
+test('proxy transport joins parts when a file is larger than one response', async () => {
+  const { proxyTransport } = require('../assets/mirror-core.js');
+  const body = new Uint8Array(2500).map((_, i) => i % 251), size = 1000, seen = [];
+  const headers = h => ({ get: n => h[n.toLowerCase()] ?? null });
+  global.fetch = async url => {
+    const part = /[?&]part=(\d+)/.exec(url);
+    seen.push(part ? +part[1] : 'whole');
+    if (!part) return { ok: false, status: 413, headers: headers({}), json: async () => ({ detail: 'File is larger than the server download limit' }) };
+    const i = +part[1], slice = body.slice(i * size, (i + 1) * size);
+    return { ok: true, status: 200, arrayBuffer: async () => slice.buffer,
+      headers: headers({ 'x-upstream-status': '200', 'x-upstream-type': 'image/png', 'x-final-url': 'https://x.com/a.png', 'x-total-length': '2500', 'x-part-count': '3', 'content-length': String(slice.length) }) };
+  };
+  try {
+    const r = await proxyTransport('api/proxy', size, 10000)('https://x.com/a.png', {});
+    assert.deepEqual(seen, ['whole', 0, 1, 2]);
+    assert.equal(r.type, 'image/png');
+    assert.deepEqual(Array.from(r.bytes), Array.from(body));
+    await assert.rejects(proxyTransport('api/proxy', size, 2000)('https://x.com/a.png', {}), /larger than the per-file limit/);
+    await assert.rejects(proxyTransport('api/proxy', size)('https://x.com/a.png', {}), /larger than the server download limit/);
+  } finally { delete global.fetch; }
+});

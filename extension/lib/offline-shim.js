@@ -10,7 +10,7 @@
   window.__WAS_SHIM__ = true;
   var me = document.currentScript;
   var page = (me && me.getAttribute('data-page')) || cfg.root || location.href;
-  var map = cfg.map || {}, dataIndex = cfg.data || {};
+  var map = cfg.map || {}, dataIndex = cfg.data || {}, pages = cfg.pages || {};
   var isFile = location.protocol === 'file:';
   var blobs = {};
   var SKIP = /^(?:data:|blob:|javascript:|about:|mailto:|tel:|#)/i;
@@ -155,26 +155,128 @@
   patch(window.HTMLImageElement && HTMLImageElement.prototype, 'srcset', mapSrcset);
   patch(window.HTMLSourceElement && HTMLSourceElement.prototype, 'src', mapUrl);
   patch(window.HTMLSourceElement && HTMLSourceElement.prototype, 'srcset', mapSrcset);
-  patch(HTMLScriptElement.prototype, 'src', mapUrl);
-  patch(window.HTMLLinkElement && HTMLLinkElement.prototype, 'href', mapUrl);
+  // Script and link URLs: page code (bundler runtimes such as Turbopack/webpack) must keep seeing the
+  // original value, because it identifies loaded chunks by it. The original is remembered per element.
+  var original = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function remember(el, v, mapped) { if (original && mapped !== v) original.set(el, String(v)); return mapped; }
+  var getAttr = Element.prototype.getAttribute;
+  function originalOf(el, n) {
+    if (original && original.has(el)) return original.get(el);
+    return getAttr.call(el, 'data-was-' + n);
+  }
+  function patchRemember(proto, prop) {
+    if (!proto) return;
+    var d = Object.getOwnPropertyDescriptor(proto, prop);
+    if (!d || !d.set || !d.configurable) return;
+    Object.defineProperty(proto, prop, {
+      configurable: true, enumerable: d.enumerable,
+      // e.g. Next.js derives its asset prefix from document.currentScript.src.
+      get: function () {
+        var o = originalOf(this, prop);
+        if (o != null) { try { return new URL(o, page).href; } catch (e) {} }
+        return d.get.call(this);
+      },
+      set: function (v) { return d.set.call(this, remember(this, v, mapUrl(v))); }
+    });
+  }
+  patchRemember(HTMLScriptElement.prototype, 'src');
+  patchRemember(window.HTMLLinkElement && HTMLLinkElement.prototype, 'href');
+  Element.prototype.getAttribute = function (name) {
+    var tag = this.tagName;
+    if ((tag === 'SCRIPT' || tag === 'LINK') && typeof name === 'string') {
+      var n = name.toLowerCase();
+      if ((tag === 'SCRIPT' && n === 'src') || (tag === 'LINK' && n === 'href')) {
+        var was = originalOf(this, n);
+        if (was != null) return was;
+      }
+    }
+    return getAttr.apply(this, arguments);
+  };
+  // Selectors written with original URLs (script[src="/_next/..."]) must find the local elements.
+  function mapSelector(sel) {
+    if (typeof sel !== 'string' || sel.indexOf('[') < 0) return sel;
+    return sel.replace(/\[(src|href)(\^?=)(["'])([^"']+)\3\]/g, function (all, attr, op, q, v) {
+      var l = local(v);
+      return l ? '[' + attr + op + q + l + q + ']' : all;
+    });
+  }
+  [Document.prototype, Element.prototype, window.DocumentFragment && DocumentFragment.prototype].forEach(function (proto) {
+    if (!proto) return;
+    ['querySelector', 'querySelectorAll'].forEach(function (fn) {
+      var nativeFn = proto[fn];
+      if (typeof nativeFn !== 'function') return;
+      proto[fn] = function (sel) { return nativeFn.call(this, mapSelector(sel)); };
+    });
+  });
+  patch(window.HTMLLinkElement && HTMLLinkElement.prototype, 'imageSrcset', mapSrcset);
   patch(window.HTMLMediaElement && HTMLMediaElement.prototype, 'src', mapUrl);
   patch(window.HTMLVideoElement && HTMLVideoElement.prototype, 'poster', mapUrl);
   patch(window.HTMLObjectElement && HTMLObjectElement.prototype, 'data', mapUrl);
   patch(window.HTMLEmbedElement && HTMLEmbedElement.prototype, 'src', mapUrl);
 
-  var ATTRS = { src: mapUrl, href: mapUrl, srcset: mapSrcset, 'data-src': mapUrl, 'data-srcset': mapSrcset, poster: mapUrl,
+  var ATTRS = { src: mapUrl, href: mapUrl, srcset: mapSrcset, 'data-src': mapUrl, 'data-srcset': mapSrcset, imagesrcset: mapSrcset, poster: mapUrl,
     'data-poster-url': mapUrl, 'data-video-urls': mapCsv, 'data-bg': mapUrl, 'data-background': mapUrl, data: mapUrl, style: mapCss, 'xlink:href': mapUrl };
   var setAttr = Element.prototype.setAttribute, setAttrNS = Element.prototype.setAttributeNS;
   Element.prototype.setAttribute = function (name, value) {
     var n = String(name).toLowerCase(), fn = ATTRS[n];
-    // Never remap page links: <a href> keeps its own value.
-    if (fn && !(n === 'href' && (this.tagName === 'A' || this.tagName === 'AREA'))) value = fn(value);
+    // Page links map to saved pages only (never to downloaded assets).
+    if (n === 'href' && (this.tagName === 'A' || this.tagName === 'AREA')) value = mapLink(value);
+    else if (fn) {
+      var mapped = fn(value);
+      if ((n === 'src' && this.tagName === 'SCRIPT') || (n === 'href' && this.tagName === 'LINK')) remember(this, value, mapped);
+      value = mapped;
+    }
     return setAttr.call(this, name, value);
   };
   Element.prototype.setAttributeNS = function (ns, name, value) {
     if (/(?:^|:)href$/i.test(String(name)) && this.tagName !== 'A') value = mapUrl(value);
     return setAttrNS.call(this, ns, name, value);
   };
+
+  // Links to saved pages. Frameworks may re-render links with their original paths ("/services"),
+  // which do not exist on disk; map them to the saved file, keeping the #hash.
+  function localPage(raw) {
+    if (raw == null) return null;
+    raw = String(raw).trim();
+    if (!raw || SKIP.test(raw)) return null;
+    var u;
+    try { u = new URL(raw, page); } catch (e) { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    var hash = u.hash; u.hash = '';
+    var k = u.href, f = pages[k] || pages[k.replace(/\/$/, '')] || pages[k + '/'];
+    if (!f && u.search) { var bare = k.slice(0, k.indexOf('?')); f = pages[bare] || pages[bare.replace(/\/$/, '')]; }
+    return f ? f + hash : null;
+  }
+  function mapLink(v) {
+    var s = v == null ? '' : String(v);
+    if (!/^(?:https?:)?\/\//i.test(s) && s.charAt(0) !== '/') return v; // relative links are already local
+    var l = localPage(s);
+    if (l) return l;
+    // Not saved: a root-relative path would point at the disk root offline, so keep the online address.
+    if (s.charAt(0) === '/' && s.charAt(1) !== '/') { try { return new URL(s, page).href; } catch (e) {} }
+    return v;
+  }
+  patch(window.HTMLAnchorElement && HTMLAnchorElement.prototype, 'href', mapLink);
+  patch(window.HTMLAreaElement && HTMLAreaElement.prototype, 'href', mapLink);
+
+  // Single-page-app routers (Next.js, Nuxt, Gatsby, SvelteKit) intercept link clicks and fetch server data
+  // that does not exist offline. Links to saved pages load the saved file instead.
+  function isSpa() {
+    return !!(window.__next_f || self.__next_f || window.__NEXT_DATA__ || window.__NUXT__ || window.___gatsby ||
+      document.getElementById('__next') || document.getElementById('__nuxt') || document.getElementById('___gatsby') ||
+      document.querySelector('[data-sveltekit-preload-data],[data-sveltekit-reload]'));
+  }
+  window.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+    var href = getAttr.call(a, 'href') || '';
+    if (!href || href.charAt(0) === '#') return;
+    var dest = /^[a-z][a-z0-9+.-]*:|^\/\/|^\//i.test(href) ? localPage(href) : (/\.html?(?:[?#]|$)/i.test(href) ? href : null);
+    if (!dest) return;
+    if (dest !== href) { e.preventDefault(); e.stopPropagation(); location.href = new URL(dest, location.href).href; return; }
+    if (isSpa()) e.stopPropagation(); // the framework handler never runs; the browser follows the saved-page link
+  }, true);
 
   // Inline styles set from script (background images).
   var CSSP = window.CSSStyleDeclaration && CSSStyleDeclaration.prototype;

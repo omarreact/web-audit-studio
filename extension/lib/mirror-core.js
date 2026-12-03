@@ -19,7 +19,7 @@
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = '2.0.0';
+  const VERSION = '2.0.1';
   const ASSET_EXT = /\.(?:css|m?js|json|png|jpe?g|gif|webp|avif|svg|ico|bmp|tiff?|woff2?|ttf|otf|eot|mp4|webm|ogv|mov|m4v|mp3|wav|ogg|oga|m4a|aac|flac|pdf|txt|xml|webmanifest|lottie|riv|glb|gltf|bin|wasm|zip|csv|vtt|map)$/i;
   const SKIP_SCHEME = /^(?:data:|blob:|javascript:|mailto:|tel:|sms:|about:|#|\{\{)/i;
   const FOLDERS = { css: 'css', js: 'js', image: 'images', font: 'fonts', media: 'media', data: 'data', file: 'files' };
@@ -135,6 +135,21 @@
     while ((m = ABS_URL_IN_TEXT.exec(text)) && out.size < 2000) out.add(m[0]); // '//host/x' resolves against the base protocol
     return [...out];
   }
+  // Root-relative asset paths inside script text ("/_next/static/chunks/a.js", also JSON-escaped in
+  // framework payloads) and Next.js chunk lists ("static/chunks/a.js", relative to /_next/).
+  const ROOT_REL_IN_TEXT = /["'`]((?:\/[\w.~%@+-]+)+\.(?:css|m?js|json|png|jpe?g|gif|webp|avif|svg|woff2?|ttf|otf|mp4|webm|lottie|riv|wasm))(?:\?[^"'`\s\\<>]*)?\\?["'`]/gi;
+  const NEXT_CHUNK_IN_TEXT = /["'`](static\/(?:chunks|css|media)\/[\w.~%@+/-]+\.(?:css|m?js|woff2?|png|jpe?g|svg|webp|avif))\\?["'`]/gi;
+  function rootRelUrlsInText(text) {
+    const out = new Set();
+    let m;
+    ROOT_REL_IN_TEXT.lastIndex = 0;
+    while ((m = ROOT_REL_IN_TEXT.exec(text)) && out.size < 3000) if (m[1].slice(0, 2) !== '//') out.add(m[1]);
+    if (text.indexOf('static/') >= 0) {
+      NEXT_CHUNK_IN_TEXT.lastIndex = 0;
+      while ((m = NEXT_CHUNK_IN_TEXT.exec(text)) && out.size < 3000) out.add('/_next/' + m[1]);
+    }
+    return [...out];
+  }
   // Mirrors webfont.js (Google provider): https://fonts.googleapis.com/css?family=A:400,700|B
   function webFontUrls(text) {
     const urls = [];
@@ -199,6 +214,7 @@
       const rel = el.getAttribute('rel') || '';
       if (LINK_RELS.test(rel)) set(el, 'href', visit(el.getAttribute('href'), /stylesheet/i.test(rel) || el.getAttribute('as') === 'style' ? 'css' : 'asset', el));
     }
+    for (const el of doc.querySelectorAll('link[imagesrcset]')) set(el, 'imagesrcset', mapSrcset(el.getAttribute('imagesrcset'), u => visit(u, 'asset', el)));
     for (const el of doc.querySelectorAll('meta[content]')) {
       const name = el.getAttribute('property') || el.getAttribute('name') || el.getAttribute('itemprop') || '';
       if (META_IMAGE.test(name)) set(el, 'content', visit(el.getAttribute('content'), 'optional', el));
@@ -412,6 +428,8 @@
       } else if (item.kind === 'js') {
         const text = utf8(item.bytes);
         for (const u of absUrlsInText(text)) want(u, item.finalUrl, true);
+        // Runtime-built root-relative paths resolve against the page, not the script's host.
+        for (const u of rootRelUrlsInText(text)) want(u, rootUrl, true);
         for (const u of webFontUrls(text)) want(u, item.finalUrl, true, 'css');
       } else if (item.kind === 'data' && /json|lottie/.test(item.type + item.path)) {
         try {
@@ -442,6 +460,7 @@
         const text = s.textContent || '';
         if (/application\/ld\+json/i.test(s.getAttribute('type') || '')) continue;
         for (const u of absUrlsInText(text)) want(u, base, true);
+        for (const u of rootRelUrlsInText(text)) want(u, base, true);
         for (const u of webFontUrls(text)) want(u, base, false, 'css');
       }
       state.moduleScripts += page.doc.querySelectorAll('script[type="module"]').length;
@@ -535,7 +554,13 @@
         const local = localAsset(k);
         if (!local) return /^\/(?!\/)/.test(r) ? k : undefined; // root-relative would break on file://; keep it online
         if (state.embedded.has(local)) pageDataRefs.add(local);
-        if (el && (el.tagName === 'SCRIPT' || el.tagName === 'LINK')) { el.removeAttribute('integrity'); el.removeAttribute('crossorigin'); }
+        if (el && (el.tagName === 'SCRIPT' || el.tagName === 'LINK')) {
+          el.removeAttribute('integrity'); el.removeAttribute('crossorigin');
+          // Bundler runtimes (Turbopack, webpack) identify loaded chunks by the original attribute value;
+          // the shim returns it from getAttribute().
+          const attr = el.tagName === 'SCRIPT' ? 'src' : 'href';
+          if (el.getAttribute(attr) === raw && raw !== local) el.setAttribute('data-was-' + attr, raw);
+        }
         if (el && (el.tagName === 'IMG' || el.tagName === 'VIDEO' || el.tagName === 'AUDIO' || el.tagName === 'SOURCE')) el.removeAttribute('crossorigin');
         return local;
       });
@@ -620,9 +645,13 @@
       }
       for (const page of state.pages.values()) files.push({ path: page.file, data: serializePage(page) });
       const map = buildMap();
+      // Saved pages, so links that a framework re-renders with original paths still open the local file.
+      const pageMap = {};
+      for (const [k, page] of state.pages) pageMap[k] = page.file;
+      for (const [k, target] of state.pageAlias) { const page = state.pages.get(target); if (page) pageMap[k] = page.file; }
       const dataIndex = {};
       for (const [local, f] of state.embedded) dataIndex[local] = f;
-      files.push({ path: 'js/offline-map.js', data: 'window.__WAS_OFFLINE__=' + JSON.stringify({ v: VERSION, root: rootUrl, map, data: dataIndex }).replace(/<\/(script)/gi, '<\\/$1') + ';\n' });
+      files.push({ path: 'js/offline-map.js', data: 'window.__WAS_OFFLINE__=' + JSON.stringify({ v: VERSION, root: rootUrl, map, data: dataIndex, pages: pageMap }).replace(/<\/(script)/gi, '<\\/$1') + ';\n' });
       files.push({ path: 'js/offline-shim.js', data: opt.shimSource || '/* offline shim unavailable */' });
       const report = buildReport();
       files.push({ path: 'EXPORT_REPORT.json', data: JSON.stringify(report, null, 2) });
@@ -744,15 +773,36 @@
     };
   }
   // Same-origin proxy on the Web Audit Studio server (/api/proxy) for sites without CORS.
-  function proxyTransport(endpoint, limit) {
+  // limit: per-response size; totalLimit: largest file fetched in parts when it exceeds the per-response size.
+  function proxyTransport(endpoint, limit, totalLimit) {
+    const call = (url, ctx, part) => fetch(endpoint + (endpoint.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(url) + (part != null ? '&part=' + part : ''),
+      { credentials: 'same-origin', signal: ctx && ctx.signal, headers: { 'x-mirror-kind': (ctx && ctx.kind) || 'asset' } });
+    const failure = async r => {
+      let detail = 'proxy HTTP ' + r.status;
+      try { const j = await r.json(); if (j && typeof j.detail === 'string') detail = j.detail; } catch (e) {}
+      const err = new Error(detail); err.status = r.status; return err;
+    };
+    const meta = (r, url) => ({ ok: true, status: +(r.headers.get('x-upstream-status') || 200), url: r.headers.get('x-final-url') || url, type: r.headers.get('x-upstream-type') || '' });
     return async (url, ctx) => {
-      const r = await fetch(endpoint + (endpoint.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(url), { credentials: 'same-origin', signal: ctx && ctx.signal, headers: { 'x-mirror-kind': (ctx && ctx.kind) || 'asset' } });
-      if (!r.ok) {
-        let detail = 'proxy HTTP ' + r.status;
-        try { const j = await r.json(); if (j && typeof j.detail === 'string') detail = j.detail; } catch (e) {}
-        throw new Error(detail);
+      const r = await call(url, ctx);
+      if (r.ok) return Object.assign(meta(r, url), { bytes: await readBody(r, limit) });
+      if (r.status !== 413 || !(totalLimit > limit)) throw await failure(r);
+      // Too large for one response: fetch it in parts.
+      const first = await call(url, ctx, 0);
+      if (!first.ok) throw await failure(first);
+      const total = +(first.headers.get('x-total-length') || 0), count = +(first.headers.get('x-part-count') || 1);
+      if (total > totalLimit) throw new Error('larger than the per-file limit');
+      const out = new Uint8Array(total);
+      let offset = 0;
+      const add = bytes => { out.set(bytes.subarray(0, Math.max(0, total - offset)), offset); offset += bytes.length; };
+      add(await readBody(first, limit));
+      for (let i = 1; i < count; i++) {
+        const part = await call(url, ctx, i);
+        if (!part.ok) throw await failure(part);
+        add(await readBody(part, limit));
       }
-      return { ok: true, status: +(r.headers.get('x-upstream-status') || 200), url: r.headers.get('x-final-url') || url, type: r.headers.get('x-upstream-type') || '', bytes: await readBody(r, limit) };
+      if (offset !== total) throw new Error('incomplete download');
+      return Object.assign(meta(first, url), { bytes: out });
     };
   }
 
@@ -766,5 +816,5 @@
   }
 
   return { VERSION, create, directTransport, proxyTransport, toZip, zipName,
-    _internals: { key, relPath, parseSrcset, mapSrcset, cssRefs, mapCss, absUrlsInText, webFontUrls, robotsRules, kindOf, fnv } };
+    _internals: { key, relPath, parseSrcset, mapSrcset, cssRefs, mapCss, absUrlsInText, rootRelUrlsInText, webFontUrls, robotsRules, kindOf, fnv } };
 });

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1 — 2026-12-03
+
+### Fixed
+- Next.js (Turbopack/webpack) sites opened blank offline: bundler runtimes identify chunks by the original script `src`, so content hidden until hydration (scroll/reveal animations) never appeared. Saved pages now keep the original URL in `data-was-src`/`data-was-href`; the shim returns it from `getAttribute`/`.src`, and selectors written with original URLs match the local files.
+- Links that frameworks re-render with original paths (`/services`) now open the saved page; client-side routers no longer intercept clicks to saved pages.
+- Lazily loaded chunks listed only inside script text (`"static/chunks/x.js"`, root-relative paths in framework payloads) are downloaded.
+- `<link rel=preload imagesrcset>` is rewritten.
+- Server mode: files above the per-response limit (4 MB on Vercel) are downloaded in parts, up to 100 MB (`WEB_AUDIT_PROXY_MAX_TOTAL_BYTES`).
+- `parity_check.py` retries live pages and reports live-site errors as SKIP instead of a copy failure.
+
 ## 2.0.0 — 2026-12-03
 
 Whole-website offline downloader.

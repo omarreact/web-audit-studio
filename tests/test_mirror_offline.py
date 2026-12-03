@@ -63,11 +63,13 @@ def screenshot(browser, url, offline):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(url, wait_until='load')
-    page.wait_for_function("document.getElementById('lottie').className === 'ok' && document.getElementById('fetched')", timeout=10000)
+    page.wait_for_function("document.getElementById('lottie').className === 'ok' && document.getElementById('fetched') && document.getElementById('bundler').textContent !== 'bundler: waiting'", timeout=10000)
     page.wait_for_timeout(500)
     state = page.evaluate("""() => ({
         lottie: document.getElementById('lottie').textContent,
         fetched: document.getElementById('fetched').textContent,
+        bundler: document.getElementById('bundler').textContent,
+        spaLink: document.getElementById('spa-link').getAttribute('href'),
         dyn: document.querySelector('#dyn img').naturalWidth,
         pic: document.getElementById('pic').naturalWidth,
         nav: getComputedStyle(document.querySelector('nav')).backgroundColor,
@@ -95,6 +97,9 @@ def assert_offline_identical(browser, folder):
     assert blocked == [] and errors == []
     assert offline_state['lottie'] == 'Lottie frames: 42' and offline_state['fetched'] == 'Fetched offline OK'
     assert offline_state['dyn'] > 0 and offline_state['pic'] > 0
+    assert online_state['bundler'] == offline_state['bundler'] == 'bundler: ok'  # Turbopack-style chunk identity
+    assert offline_state['spaLink'] == 'about.html' and online_state['spaLink'] == '/about'
+    assert 'js/lazy.js' in names  # found only in a relative chunk list inside script text
     assert offline_state['nav'] == online_state['nav'] == 'rgb(34, 34, 34)'
     assert offline_state['h1'] == online_state['h1']
     assert offline_state['wfDomain'] is False

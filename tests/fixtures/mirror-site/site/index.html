@@ -13,6 +13,8 @@
 <img id="pic" src="http://127.0.0.1:8772/img/a-500.png" srcset="http://127.0.0.1:8772/img/a-500.png 500w, http://127.0.0.1:8772/img/a-800.png 800w" sizes="200px" alt="a" width="200" height="100">
 <div id="lottie" data-src="http://127.0.0.1:8772/data/chart.json"></div>
 <div id="dyn"></div>
+<p id="bundler">bundler: waiting</p>
+<p><a id="spa-link">About (re-rendered link)</a></p>
 <script>
 // Like Lottie: read data-src and XHR it at runtime.
 var el = document.getElementById('lottie'), x = new XMLHttpRequest();
@@ -26,5 +28,6 @@ img.src = 'http://127.0.0.1:8772/img/b.png';
 document.getElementById('dyn').appendChild(img);
 fetch('http://127.0.0.1:8772/data/info.json').then(function (r) { return r.json(); }).then(function (j) { var p = document.createElement('p'); p.id = 'fetched'; p.textContent = j.message; document.body.appendChild(p); });
 </script>
+<script src="/_next/static/chunks/runtime.js"></script>
 </body>
 </html>
