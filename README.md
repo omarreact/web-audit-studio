@@ -1,41 +1,59 @@
-# সাইট সেভ
+# Website Downloader · সাইট সেভ
 
-একটা কাজ: পাবলিক পেজের লিংক দিলে সাধারণ স্ট্যাটিক সাইট জিপ হয়।
+লিংক দিন — পুরো ওয়েবসাইট (সব পেজ, CSS, JavaScript, ছবি, ফন্ট, ভিডিও, Lottie অ্যানিমেশন) একটা জিপে আসে। আনজিপ করে `index.html` খুললেই ইন্টারনেট ছাড়া হুবহু একই দেখায়, আর পেজের লিংকগুলো একে অপরের সাথে কাজ করে।
 
-আনজিপ করলে এই গঠন পাবেন, আর `index.html` সরাসরি ফোন বা ডেস্কটপ ব্রাউজারে খোলে।
+Give it a link and the whole website comes down as one ZIP. Unzip, open `index.html`, and it looks the same with no internet; links between pages work.
 
 ```text
-index.html
-css/
-js/
-images/
-fonts/
-media/
+index.html  about.html  blog-first-post.html …   ← every page, flat at the root
+css/  js/  images/  fonts/  media/  data/  files/
+js/offline-map.js  js/offline-shim.js           ← maps original URLs to local files at runtime
+EXPORT_REPORT.json  README-OFFLINE.txt          ← what was saved, what failed, known limits
 ```
 
 লাইভ পেজ: https://omarreact.github.io/web-audit-studio/
 
-## কেন বদলানো হলো
+## তিনভাবে ব্যবহার · Three ways to use it
 
-আগের হোমপেজ একসাথে স্ক্যানার, অডিট, Monaco এডিটর, আট রকম ফ্রেমওয়ার্ক এক্সপোর্ট আর AI কনভার্টার ছিল। সেই UI দিয়ে বোঝা যাচ্ছিল না আসল ফল কী। এখন সামনের দরজা শুধু সেভ।
+| | কোথায় | কোন সাইট | সীমা |
+| --- | --- | --- | --- |
+| **Chrome এক্সটেনশন** (সবচেয়ে ভালো) | হোমপেজে "Get the extension", অথবা রিপোর `extension/` ফোল্ডার → `chrome://extensions` → Developer mode → Load unpacked | যে কোনো পাবলিক সাইট | ডিফল্ট ৫০০ পেজ / ৫০০ MB, সেটিংসে বাড়ানো বা আনলিমিটেড (0) |
+| **সার্ভার মোড** (Vercel / Docker) | হোমপেজ | যে কোনো পাবলিক সাইট, `/api/proxy` দিয়ে | Vercel-এ প্রতি ফাইল ৪ MB (Vercel-এর রেসপন্স সীমা), Docker-এ ৫০ MB |
+| **ব্রাউজার মোড** (GitHub Pages) | হোমপেজ | শুধু যে সাইট CORS অনুমতি দেয় | — |
 
-পুরনো টুল সরানো হয়নি। সেটা আছে [`studio.html`](studio.html)-এ। আগের রিডমি আছে [`docs/LEGACY-README.md`](docs/LEGACY-README.md)-এ।
+Modes: **পুরো সাইট** follows every link on the same host (optionally subdomains), reads `sitemap.xml`; **শুধু এই পেজ** saves one page with everything it needs. The extension opens in Chrome's side panel from the toolbar icon and saves straight to Downloads.
 
-## সীমা
+## কীভাবে হুবহু থাকে · How the copy stays pixel-identical
 
-GitHub Pages-এ কোনো প্রক্সি নেই। ব্রাউজার শুধু সেই সাইট আনতে পারে যেটা CORS অনুমতি দেয়। জাভাস্ক্রিপ্ট না চালিয়ে সেভ হয়, তাই অনেক আধুনিক অ্যাপের প্রথম HTML শেলই পাওয়া যায় — পুরো অ্যাপ নয়। সার্ভার কোড, ডাটাবেস বা লগইন-এর পেছনের ফাইল এই টুল দিয়ে আসে না।
-
-নমুনা বাটন নেট ছাড়াই `index.html` + `css/` + `images/` জিপ বানায়, যাতে গঠনটা দেখা যায়।
-
-## চালানো
-
-রুটের `index.html` খুলুন, অথবা:
+- The engine (`assets/mirror-core.js`, shared by the website and the extension) downloads assets referenced from HTML, `srcset`, inline styles, CSS `url()`/`@import` (recursively), scripts, Webflow `data-src`/background-video attributes, Lottie JSON and Google Fonts loaded by WebFont.
+- Pages are rewritten to relative local paths. Webflow's `data-wf-domain` is removed so the "Made in Webflow" badge does not appear offline; `integrity`/`crossorigin` are dropped because rewritten files are byte-identical but served from disk.
+- `js/offline-shim.js` runs first on every page and redirects URLs that scripts build at runtime (`fetch`, `XMLHttpRequest`, `img.src`, `setAttribute`, CSS) to the local copy. On `file://`, JSON/SVG data is embedded as scripts so it loads without a server.
+- `tools/parity_check.py` proves it per site: it opens each live page and the offline copy (with every network request blocked) in Chromium and compares pixels.
 
 ```bash
+pip install -r requirements-dev.txt
+python tools/parity_check.py path/to/unzipped-site --widths 1440,390 --full
+```
+
+**Verified on https://fexiva.webflow.io/ (2026-12-03):** 34 pages, 215 files, ~10 MB. All 34 pages × 2 widths pass: viewport difference 0.00%, full-page at most ~0.1% (sub-pixel animation timing), zero offline JavaScript errors.
+
+## সীমা · Limits
+
+- লগইনের পেছনের পেজ, সার্ভারের কাজ (ফর্ম পাঠানো, সার্চ, পেমেন্ট), অন্য সাইটের এম্বেড (YouTube, Google Maps, captcha) অফলাইনে চলে না।
+- যে URL স্ক্রিপ্ট রানটাইমে হিসাব করে বানায় এবং পেজে কোথাও লেখা থাকে না, তা মিস হতে পারে — `EXPORT_REPORT.json`-এ ব্যর্থ ফাইলের তালিকা থাকে।
+- `type="module"` স্ক্রিপ্ট `file://` থেকে চলে না; তখন জিপে `open-offline-server` (.bat / .command / .sh) দেওয়া হয় (লোকাল সার্ভার, ইন্টারনেট লাগে না)।
+- প্রতিটা সাইট পিক্সেল-পারফেক্ট হবে এমন গ্যারান্টি দেওয়া যায় না; `parity_check.py` দিয়ে মেপে দেখুন।
+- শুধু সেই সাইট সেভ করুন যেটা কপি করার অধিকার আপনার আছে।
+
+## চালানো · Running locally
+
+```bash
+pip install -r requirements.txt && uvicorn app:app --port 8000   # server mode with /api/proxy
+# or static only (browser mode):
 python -m http.server 8000
 ```
 
-Vercel-এ আগের মতো `app.py` দিয়ে পুরনো স্টুডিও ও ক্যাপচার API চালু থাকে। হোমপেজ এখন নতুন সেভ স্ক্রিন।
+পুরনো স্টুডিও আছে [`studio.html`](studio.html)-এ। আগের রিডমি [`docs/LEGACY-README.md`](docs/LEGACY-README.md)-এ।
 
 ## Focused tools
 

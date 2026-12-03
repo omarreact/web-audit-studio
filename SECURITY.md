@@ -11,7 +11,8 @@ Web Audit Studio fetches third-party websites, so its main risks are server-side
 | Risk | Control |
 | --- | --- |
 | SSRF to private networks | HTTPS only, port 443, no credentials in URLs, DNS resolved once and pinned, non-global IPs rejected (`services/capture.py`) |
-| Crawling against site policy | `robots.txt` enforced before every capture |
+| Download proxy (`/api/proxy`) | Same-origin only (`Sec-Fetch-Site`, Origin/Referer fallback); http/https on ports 80/443; every DNS answer must be global and is pinned; each redirect re-validated; responses served as `application/octet-stream` with `Content-Disposition: attachment` and `Content-Security-Policy: sandbox`; per-IP rate limit, concurrency gate, size cap. Disable with `WEB_AUDIT_PROXY_ENABLED=0` |
+| Crawling against site policy | `robots.txt` enforced before every server capture; optional for the user-driven downloader |
 | Abuse of server capture | `/api/capture` disabled unless `WEB_AUDIT_CAPTURE_HOSTS` and a ≥24-character `WEB_AUDIT_CAPTURE_TOKEN` are set; constant-time token check |
 | Resource exhaustion | Page, asset, byte and time budgets; one concurrent archive per instance; per-IP rate limit; request body cap |
 | Cross-site use of the API | Same-origin check on `/api/auto-download`; explicit CORS allowlist for the analyzer |

@@ -10,3 +10,4 @@ if(fs.readFileSync(tmp,'utf8')!==fs.readFileSync(path.join(root,'assets/tailwind
 console.log('PASS: compiled Tailwind CSS matches source');
 execFileSync(process.execPath,['tools/build-tool-pages.cjs','--check'],{cwd:root,stdio:'inherit'});
 execFileSync(process.execPath,['tools/build-single-file.cjs','--check'],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,['tools/build-extension.cjs','--check'],{cwd:root,stdio:'inherit'});
