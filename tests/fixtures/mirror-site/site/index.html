@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html data-wf-domain="fixture.webflow.io" lang="en">
+<head>
+<meta charset="utf-8"><title>Fixture Home</title>
+<link href="http://127.0.0.1:8772" rel="preconnect" crossorigin="anonymous">
+<link rel="stylesheet" href="http://127.0.0.1:8772/css/site.css" crossorigin="anonymous">
+<script src="http://127.0.0.1:8772/js/loader.js"></script>
+</head>
+<body>
+<nav><a href="/">Home</a> <a href="/about">About</a> <a href="/blog/first-post#top">Post</a></nav>
+<h1 id="top">Fixture Home</h1>
+<div class="hero"></div>
+<img id="pic" src="http://127.0.0.1:8772/img/a-500.png" srcset="http://127.0.0.1:8772/img/a-500.png 500w, http://127.0.0.1:8772/img/a-800.png 800w" sizes="200px" alt="a" width="200" height="100">
+<div id="lottie" data-src="http://127.0.0.1:8772/data/chart.json"></div>
+<div id="dyn"></div>
+<script>
+// Like Lottie: read data-src and XHR it at runtime.
+var el = document.getElementById('lottie'), x = new XMLHttpRequest();
+x.open('GET', el.getAttribute('data-src'), true);
+x.onload = function () { el.textContent = 'Lottie frames: ' + JSON.parse(x.responseText).frames; el.className = 'ok'; };
+x.onerror = function () { el.textContent = 'Lottie failed'; };
+x.send();
+// Like a lazy loader: build an absolute CDN URL at runtime.
+var img = new Image(); img.alt = 'dyn'; img.width = 100; img.height = 50;
+img.src = 'http://127.0.0.1:8772/img/b.png';
+document.getElementById('dyn').appendChild(img);
+fetch('http://127.0.0.1:8772/data/info.json').then(function (r) { return r.json(); }).then(function (j) { var p = document.createElement('p'); p.id = 'fetched'; p.textContent = j.message; document.body.appendChild(p); });
+</script>
+</body>
+</html>

@@ -12,9 +12,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from services.analyzer.app import app, ALLOWED_ORIGINS
 from services.capture import router
 from services.auto_download import router as automatic_router
+from services.proxy import router as proxy_router
 from services.security import HardeningMiddleware
 
-VERSION = '1.0.0'
+VERSION = '2.0.0'
 ROOT = Path(__file__).resolve().parent
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper(), format='%(asctime)s %(levelname)s %(name)s %(message)s')
 
@@ -31,6 +32,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(HardeningMiddleware)
 app.include_router(router)
 app.include_router(automatic_router)
+app.include_router(proxy_router)
 
 
 class CachedStatic(StaticFiles):
@@ -45,6 +47,7 @@ class CachedStatic(StaticFiles):
 
 app.mount('/assets', CachedStatic(directory=ROOT / 'assets'), name='assets')
 app.mount('/vendor', CachedStatic(directory=ROOT / 'vendor'), name='vendor')
+app.mount('/extension', CachedStatic(directory=ROOT / 'extension'), name='extension')
 
 # Explicit allowlist; no arbitrary file paths are ever served.
 PAGES = ['index.html', 'single-file.html', 'api-intelligence.html', 'tools.html', 'studio.html', 'website-audit.html',

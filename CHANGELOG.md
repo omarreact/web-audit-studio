@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.0 — 2026-12-03
+
+Whole-website offline downloader.
+
+### Added
+- `assets/mirror-core.js`: crawl engine shared by the website and the extension — same-site link following (optional subdomains), sitemap discovery, 500 page / 500 MB defaults (configurable, unlimited in the extension), CSS/JS/Lottie/Webflow/Google Fonts asset discovery, relative-path rewriting, `EXPORT_REPORT.json`.
+- `assets/offline-shim.js`: runtime URL redirection for fetch/XHR/element setters, embedded data for `file://`.
+- `/api/proxy`: same-origin, SSRF-safe download proxy (public IPs only, pinned DNS, re-validated redirects, opaque sandboxed responses, rate limit, size cap). Configure with `WEB_AUDIT_PROXY_ENABLED`, `WEB_AUDIT_PROXY_MAX_BYTES`, `WEB_AUDIT_PROXY_RATE_PER_MINUTE`.
+- Chrome extension (`extension/`, MV3 side panel) — downloads any public site without server limits and saves to Downloads. The homepage packages it as a ZIP.
+- `tools/parity_check.py`: live vs offline pixel comparison; `tools/build-extension.cjs`.
+- Tests: engine unit tests, proxy security tests, end-to-end offline pixel-identity tests for the homepage and the extension.
+
+### Changed
+- Homepage rewritten as the Website Downloader (whole site / single page, options, progress, cancel).
+
 ## 1.0.0 — 2026-12-02
 
 Production readiness release.

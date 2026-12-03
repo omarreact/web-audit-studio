@@ -2,7 +2,7 @@
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const dirs=['assets','siteforge','cloudflare','tools','tests'];
+const dirs=['assets','siteforge','cloudflare','tools','tests','extension'];
 let n=0;
 for(const dir of dirs)for(const f of fs.readdirSync(path.join(root,dir))){
   if(!/\.(c|m)?js$/.test(f)||f==='tailwind.css')continue;

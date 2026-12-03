@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Website Downloader</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <main>
+    <h1>Website Downloader</h1>
+    <p class="muted">Save a site for offline use. Unzip and open <b>index.html</b>.</p>
+    <label for="url">Website</label>
+    <input id="url" type="url" spellcheck="false" placeholder="https://example.com">
+    <div class="modes" role="radiogroup" aria-label="Mode">
+      <label><input type="radio" name="mode" value="site" checked> Whole website</label>
+      <label><input type="radio" name="mode" value="page"> This page only</label>
+    </div>
+    <details>
+      <summary>Settings</summary>
+      <label class="row">Max pages (0 = unlimited) <input id="maxPages" type="number" min="0" value="500"></label>
+      <label class="row">Max size MB (0 = unlimited) <input id="maxMb" type="number" min="0" value="500"></label>
+      <label class="check"><input id="subdomains" type="checkbox"> Include subdomains (blog., docs.)</label>
+      <label class="check"><input id="robots" type="checkbox"> Respect robots.txt</label>
+    </details>
+    <button id="go" class="primary">Download</button>
+    <button id="cancel" class="quiet" hidden>Cancel</button>
+    <section id="status" hidden aria-live="polite">
+      <p id="title" class="strong"></p>
+      <p id="detail" class="muted"></p>
+      <div class="bar"><div id="bar"></div></div>
+      <p id="current" class="mono"></p>
+      <ul id="notes"></ul>
+    </section>
+    <p id="error" class="error" role="alert" hidden></p>
+    <p class="muted small">Pages behind logins, form submissions and third-party embeds (videos, maps) need the original site. Only download sites you have the right to copy.</p>
+  </main>
+  <script src="lib/jszip.min.js"></script>
+  <script src="lib/mirror-core.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

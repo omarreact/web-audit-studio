@@ -1,0 +1,16 @@
+{
+  "files": [
+    "background.js",
+    "icons/icon-128.png",
+    "icons/icon-16.png",
+    "icons/icon-32.png",
+    "icons/icon-48.png",
+    "lib/jszip.min.js",
+    "lib/mirror-core.js",
+    "lib/offline-shim.js",
+    "manifest.json",
+    "sidepanel.css",
+    "sidepanel.html",
+    "sidepanel.js"
+  ]
+}
