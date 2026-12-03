@@ -12,6 +12,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -46,7 +47,11 @@ def capture(browser, url, width, height, offline, out_png, full_png=None):
     errors = []
     page = context.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
-    page.goto(url, wait_until='load', timeout=60000)
+    response = page.goto(url, wait_until='load', timeout=60000)
+    status = response.status if response else 0
+    if not offline and status >= 400:
+        context.close()
+        return status, blocked, errors
     page.wait_for_timeout(SETTLE_MS)
     page.evaluate(STABILIZE)
     # Same scroll walk on both sides triggers scroll animations and lazy media identically.
@@ -63,7 +68,7 @@ def capture(browser, url, width, height, offline, out_png, full_png=None):
     if full_png:
         page.screenshot(path=str(full_png), full_page=True, animations='disabled')
     context.close()
-    return blocked, errors
+    return status, blocked, errors
 
 
 def diff(a_path, b_path, out_path):
@@ -106,8 +111,17 @@ def main():
                 online, offline = shots / f'{stem}-online.png', shots / f'{stem}-offline.png'
                 full_on = shots / f'{stem}-full-online.png' if args.full else None
                 full_off = shots / f'{stem}-full-offline.png' if args.full else None
-                capture(browser, p['url'], width, height, False, online, full_on)
-                blocked, errors = capture(browser, (folder / p['file']).as_uri(), width, height, True, offline, full_off)
+                live = 0
+                for attempt in range(3):  # live sites sometimes answer with a transient 5xx
+                    live = capture(browser, p['url'], width, height, False, online, full_on)[0]
+                    if live < 400:
+                        break
+                    time.sleep(2 + attempt * 3)
+                if live >= 400:
+                    results.append({'page': p['file'], 'url': p['url'], 'width': width, 'pass': None, 'liveStatus': live})
+                    print(f"SKIP {p['file']:<58} {width:>5}px  the live page answered HTTP {live}; nothing to compare", flush=True)
+                    continue
+                _, blocked, errors = capture(browser, (folder / p['file']).as_uri(), width, height, True, offline, full_off)
                 pct = diff(online, offline, shots / f'{stem}-diff.png')
                 full_pct = diff(full_on, full_off, shots / f'{stem}-full-diff.png') if args.full else None
                 ok = pct <= args.threshold and (full_pct is None or full_pct <= args.threshold)
@@ -118,11 +132,13 @@ def main():
                 full_txt = '' if full_pct is None else f'  full-page {full_pct:6.2f}%'
                 print(f"{'PASS' if ok else 'FAIL'} {p['file']:<58} {width:>5}px  viewport {pct:6.2f}%{full_txt}  net-attempts {len(blocked)}", flush=True)
         browser.close()
-    passed = sum(r['pass'] for r in results)
-    print(f'\n{passed}/{len(results)} captures within {args.threshold}% · screenshots in {shots}')
+    compared = [r for r in results if r['pass'] is not None]
+    passed = sum(1 for r in compared if r['pass'])
+    skipped = len(results) - len(compared)
+    print(f'\n{passed}/{len(compared)} captures within {args.threshold}%' + (f' · {skipped} skipped (live site error)' if skipped else '') + f' · screenshots in {shots}')
     if args.json:
         pathlib.Path(args.json).write_text(json.dumps({'source': report['source'], 'threshold': args.threshold, 'results': results}, indent=2))
-    sys.exit(0 if passed == len(results) else 1)
+    sys.exit(0 if compared and passed == len(compared) else 1)
 
 
 if __name__ == '__main__':

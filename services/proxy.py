@@ -40,11 +40,38 @@ def max_bytes():
         return default
 
 
+def max_total_bytes():
+    """Largest file served in parts (each part <= max_bytes()), for responses above the platform limit."""
+    try:
+        return max(max_bytes(), int(os.getenv('WEB_AUDIT_PROXY_MAX_TOTAL_BYTES', 100 * 1024 * 1024)))
+    except ValueError:
+        return max(max_bytes(), 100 * 1024 * 1024)
+
+
 def enabled():
     return os.getenv('WEB_AUDIT_PROXY_ENABLED', '1') != '0'
 
 
 LIMITER = RateLimiter(int(os.getenv('WEB_AUDIT_PROXY_RATE_PER_MINUTE', '1200') or 0))
+_CACHE_LOCK = threading.Lock()
+_CACHE = {}  # url -> (expires, status, type, final_url, body); one recent large file, so later parts skip the refetch
+
+
+def _cached(url):
+    with _CACHE_LOCK:
+        hit = _CACHE.get(url)
+        if hit and hit[0] > time.monotonic():
+            return hit[1:]
+        _CACHE.pop(url, None)
+        return None
+
+
+def _remember(url, value):
+    with _CACHE_LOCK:
+        _CACHE.clear()
+        _CACHE[url] = (time.monotonic() + 120,) + value
+
+
 GATE = threading.BoundedSemaphore(int(os.getenv('WEB_AUDIT_PROXY_CONCURRENCY', '24') or 24))
 
 
@@ -157,11 +184,11 @@ def same_origin(request: Request):
 
 @router.get('/status')
 def status():
-    return {'enabled': enabled(), 'maxBytes': max_bytes(), 'mode': 'same-origin-proxy'}
+    return {'enabled': enabled(), 'maxBytes': max_bytes(), 'maxTotalBytes': max_total_bytes(), 'parts': True, 'mode': 'same-origin-proxy'}
 
 
 @router.get('')
-def proxy(request: Request, url: str = Query(..., min_length=8, max_length=4096)):
+def proxy(request: Request, url: str = Query(..., min_length=8, max_length=4096), part: int | None = Query(None, ge=0, le=10000)):
     if not enabled():
         raise HTTPException(503, 'The download proxy is turned off on this server')
     if not same_origin(request):
@@ -171,11 +198,27 @@ def proxy(request: Request, url: str = Query(..., min_length=8, max_length=4096)
         raise HTTPException(429, 'Too many requests; please wait a moment', headers={'Retry-After': str(retry)})
     if not GATE.acquire(blocking=False):
         raise HTTPException(429, 'Server is busy; please retry', headers={'Retry-After': '2'})
+    extra = {}
     try:
-        code, content_type, final_url, body = fetch_upstream(url, max_bytes())
+        if part is None:
+            code, content_type, final_url, body = fetch_upstream(url, max_bytes())
+        else:
+            # Files above the per-response limit are sent in slices of max_bytes(); the browser joins them.
+            hit = _cached(url)
+            if hit is None:
+                hit = fetch_upstream(url, max_total_bytes())
+                _remember(url, hit)
+            code, content_type, final_url, whole = hit
+            size = max_bytes()
+            count = max(1, -(-len(whole) // size))
+            if part >= count:
+                raise HTTPException(416, 'Part out of range')
+            body = whole[part * size:(part + 1) * size]
+            extra = {'X-Total-Length': str(len(whole)), 'X-Part-Count': str(count)}
     finally:
         GATE.release()
     return Response(body, media_type='application/octet-stream', headers={
         'X-Upstream-Status': str(code), 'X-Upstream-Type': content_type, 'X-Final-Url': final_url,
         'Content-Disposition': 'attachment', 'Content-Security-Policy': "default-src 'none'; sandbox",
-        'Cache-Control': 'private, max-age=600', 'Access-Control-Expose-Headers': 'X-Upstream-Status, X-Upstream-Type, X-Final-Url'})
+        'Cache-Control': 'private, max-age=600',
+        'Access-Control-Expose-Headers': 'X-Upstream-Status, X-Upstream-Type, X-Final-Url, X-Total-Length, X-Part-Count', **extra})

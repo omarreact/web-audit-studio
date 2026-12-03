@@ -15,7 +15,7 @@ from services.auto_download import router as automatic_router
 from services.proxy import router as proxy_router
 from services.security import HardeningMiddleware
 
-VERSION = '2.0.0'
+VERSION = '2.0.1'
 ROOT = Path(__file__).resolve().parent
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper(), format='%(asctime)s %(levelname)s %(name)s %(message)s')
 

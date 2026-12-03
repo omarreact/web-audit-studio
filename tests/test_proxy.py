@@ -106,3 +106,24 @@ def test_disabled(monkeypatch):
     monkeypatch.setenv('WEB_AUDIT_PROXY_ENABLED', '0')
     assert client.get('/api/proxy/status').json()['enabled'] is False
     assert client.get('/api/proxy', params={'url': 'https://example.com/'}, headers=SAME).status_code == 503
+
+
+def test_large_files_are_served_in_parts(monkeypatch):
+    monkeypatch.setenv('WEB_AUDIT_PROXY_MAX_BYTES', '1024')
+    body = bytes(range(256)) * 10  # 2560 bytes -> 3 parts of 1024
+    calls = []
+    def fake(url, limit):
+        calls.append(limit)
+        if limit < len(body):
+            raise HTTPException(413, 'File is larger than the server download limit')
+        return (200, 'image/png', url, body)
+    proxy._CACHE.clear()
+    with patch.object(proxy, 'fetch_upstream', side_effect=fake):
+        assert client.get('/api/proxy', params={'url': 'https://example.com/big.png'}, headers=SAME).status_code == 413
+        parts = [client.get('/api/proxy', params={'url': 'https://example.com/big.png', 'part': i}, headers=SAME) for i in range(3)]
+        assert client.get('/api/proxy', params={'url': 'https://example.com/big.png', 'part': 3}, headers=SAME).status_code == 416
+    assert all(r.status_code == 200 for r in parts)
+    assert parts[0].headers['x-total-length'] == '2560' and parts[0].headers['x-part-count'] == '3'
+    assert b''.join(r.content for r in parts) == body
+    assert calls.count(proxy.max_total_bytes()) == 1  # later parts come from the short-lived cache
+    assert client.get('/api/proxy/status').json()['maxTotalBytes'] >= 1024
