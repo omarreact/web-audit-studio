@@ -17,3 +17,8 @@ tests/export-*.zip
 visual-evidence/
 .venv/
 venv/
+
+# Cloudflare site-save build output and local Wrangler state
+cloudflare/site-save/public/
+cloudflare/site-save/.wrangler/
+cloudflare/site-save/.dev.vars

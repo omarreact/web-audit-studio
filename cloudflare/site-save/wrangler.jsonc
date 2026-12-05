@@ -1,0 +1,26 @@
+// save.pincodeit.com: static downloader (public/, built by build.mjs) + same-origin proxy (src/worker.js).
+// Build first: node cloudflare/site-save/build.mjs
+{
+  "name": "site-save",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+
+  // Only the custom domain serves this Worker: no *.workers.dev address, no preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "save.pincodeit.com", "custom_domain": true }],
+
+  // Static files are served without running the Worker (0 invocations on page load);
+  // only paths with no matching file (the /api/* routes) reach src/worker.js.
+  "assets": { "directory": "./public", "not_found_handling": "none" },
+
+  // Per-IP limit for /api/proxy and /api/session: enough for one full crawl at 6 parallel requests.
+  "ratelimits": [{ "name": "PROXY_LIMIT", "namespace_id": "7301", "simple": { "limit": 1500, "period": 60 } }],
+
+  // TURNSTILE_SITE_KEY is public: put the widget's site key here (and rebuild) to turn the human check on.
+  // Secrets, set by the owner with wrangler (never committed): TURNSTILE_SECRET_KEY, SESSION_HMAC_SECRET.
+  // The session is enforced only when the site key and both secrets are set.
+  "vars": { "ENV": "production", "TURNSTILE_SITE_KEY": "" },
+
+  "observability": { "enabled": true }
+}
