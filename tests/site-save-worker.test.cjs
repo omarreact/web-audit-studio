@@ -2,7 +2,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const path = require('node:path'), { pathToFileURL } = require('node:url');
 
 let mod;
-const load = async () => mod || (mod = await import(pathToFileURL(path.join(__dirname, '../cloudflare/site-save/src/worker.js')).href));
+const load = async () => mod || (mod = await import(pathToFileURL(path.join(__dirname, '../cloudflare/site-save/src/proxy.js')).href));
 
 const SITE = 'https://save.pincodeit.com';
 const same = { 'sec-fetch-site': 'same-origin', referer: SITE + '/' };
@@ -281,4 +281,13 @@ test('assets are cached by normalized target', async () => {
   await Promise.all(c.waits);
   const asImage = await (await load()).route(new Request(SITE + '/api/proxy?url=' + encodeURIComponent('https://example.com/h'), { headers: { ...same, 'x-mirror-kind': 'image' } }), env(), ctx(), { fetch: html.fetch, cache });
   assert.equal(asImage.status, 415, 'a cached HTML body is still refused as an image');
+});
+
+test('the entry module exports only the Worker handler', async () => {
+  // workerd treats every named export of the main module as an entrypoint and refuses constants.
+  const entry = await import(pathToFileURL(path.join(__dirname, '../cloudflare/site-save/src/worker.js')).href);
+  assert.deepEqual(Object.keys(entry), ['default']);
+  assert.equal(typeof entry.default.fetch, 'function');
+  const r = await entry.default.fetch(new Request(SITE + '/api/proxy/status'), env(), ctx());
+  assert.equal(r.status, 200);
 });

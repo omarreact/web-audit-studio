@@ -27,10 +27,11 @@ the extension files and `_headers` (security headers, immutable caching for `/as
 
 ```sh
 node cloudflare/site-save/build.mjs
-npx wrangler@4 dev -c cloudflare/site-save/wrangler.jsonc --port 8787 --var ENV:dev
+npx wrangler@4 dev -c cloudflare/site-save/wrangler.jsonc --port 8787 --local-upstream localhost:8787 --var ENV:dev
 ```
 
-Open http://localhost:8787/.
+Open http://localhost:8787/. `--local-upstream` matters: without it Wrangler rewrites `Host` and `Referer` to the
+production route (`http://save.pincodeit.com`), which the origin check refuses.
 
 ## Human check (Turnstile), once
 
