@@ -73,7 +73,7 @@ write('_headers', [
   '  Referrer-Policy: strict-origin-when-cross-origin',
   '  X-Content-Type-Options: nosniff',
   '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
-  "  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   '/assets/*',
   '  Cache-Control: public, max-age=31536000, immutable',
   '/vendor/*',
