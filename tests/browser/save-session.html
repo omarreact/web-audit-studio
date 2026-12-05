@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Downloader page: Turnstile session refresh</title></head>
+<body>
+<pre id="result">running…</pre>
+<iframe id="page" style="width:420px;height:700px;border:1px solid #888"></iframe>
+<script>
+(async function () {
+  const results = [];
+  const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function until(fn, what, ms) {
+    const end = Date.now() + (ms || 4000);
+    while (Date.now() < end) { try { if (fn()) return; } catch (e) {} await sleep(25); }
+    throw new Error('timed out waiting for ' + what);
+  }
+  async function check(name, fn) {
+    try { await fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, detail: String(e && e.message || e) }); }
+  }
+
+  // A small site behind a fake same-origin proxy that wants a session cookie.
+  const site = { 'https://fixture.test/': '<!doctype html><title>Home</title><link rel="stylesheet" href="/a.css"><script src="/b.js"><\/script><img src="/c.png"><img src="/d.png"><img src="/e.png"><img src="/f.png">' +
+    [1, 2, 3, 4, 5, 6].map(i => '<a href="/p' + i + '">P' + i + '</a>').join('') };
+  for (let i = 1; i <= 6; i++) site['https://fixture.test/p' + i] = '<!doctype html><title>P' + i + '</title><a href="/">Home</a>';
+  const types = { css: 'text/css', js: 'text/javascript', png: 'image/png' };
+  const state = { valid: false, posts: 0, expireOnPages: true, unauthorized: 0, blobs: 0 };
+  window.__state = state;
+  window.__fakeFetch = async (real, input, init) => {
+    const url = String(input);
+    if (url.includes('api/session')) { state.posts++; state.valid = true; return new Response('{"ok":true,"session":true}', { headers: { 'content-type': 'application/json' } }); }
+    if (!url.includes('api/proxy')) return real(input, init);
+    const target = new URL(url, 'https://x/').searchParams.get('url');
+    if (state.expireOnPages && /\/p\d$/.test(target)) { state.expireOnPages = false; state.valid = false; }
+    if (!state.valid) { state.unauthorized++; return new Response('{"detail":"Session expired"}', { status: 401, headers: { 'content-type': 'application/json' } }); }
+    const ext = (/\.(\w+)$/.exec(new URL(target).pathname) || [])[1];
+    const body = site[target] != null ? site[target] : ext ? 'x' : null;
+    const type = site[target] != null ? 'text/html' : types[ext] || 'text/plain';
+    return new Response(body == null ? 'missing' : body, { headers: { 'x-upstream-status': body == null ? '404' : '200', 'x-upstream-type': type, 'x-final-url': target } });
+  };
+  window.__fakeTurnstile = () => {
+    let opts = null, n = 0;
+    return { render(el, o) { opts = o; return 'w1'; }, reset() {}, execute() { setTimeout(() => opts.callback('tok-' + (++n)), 10); } };
+  };
+
+  const base = new URL('../../', location.href).href;
+  const src = await (await fetch(base + 'index.html', { cache: 'no-store' })).text();
+  const inject = '<base href="' + base + '"><script>' +
+    'window.SITE_SAVE_CONFIG = { enabled: true, maxBytes: 4194304, maxTotalBytes: 104857600, parts: true, mode: "same-origin-proxy", session: true, turnstileSiteKey: "test-key" };' +
+    'const realFetch = window.fetch.bind(window); window.fetch = (u, i) => parent.__fakeFetch(realFetch, u, i);' +
+    'URL.createObjectURL = () => { parent.__state.blobs++; return "blob:x"; }; URL.revokeObjectURL = () => {}; HTMLAnchorElement.prototype.click = function () {};' +
+    'HTMLHeadElement.prototype.appendChild = function (n) { if (n.tagName === "SCRIPT" && /challenges\\.cloudflare\\.com/.test(n.src)) { window.turnstile = parent.__fakeTurnstile(); setTimeout(() => window.siteSaveTurnstileReady()); return n; } return Node.prototype.appendChild.call(this, n); };' +
+    '<\/script>';
+  const frame = document.getElementById('page');
+  frame.srcdoc = src.replace(/<head>/i, '<head>' + inject);
+  await until(() => frame.contentWindow.SiteMirror && frame.contentDocument.readyState === 'complete' && frame.contentDocument.getElementById('go'), 'the page', 10000);
+  const doc = frame.contentDocument, $ = id => doc.getElementById(id);
+  const visible = el => !!el && !el.hidden && el.getClientRects().length > 0;
+
+  await check('parallel 401s during the scan open one session', async () => {
+    $('url').value = 'https://fixture.test/';
+    $('go').click();
+    await until(() => visible($('report')) && visible($('download')), 'the report', 5000);
+    assert(state.unauthorized >= 2, 'expected parallel 401s, got ' + state.unauthorized);
+    assert(state.posts === 2, 'session posts: ' + state.posts + ' (start + one refresh)');
+    assert($('reportPages').querySelectorAll('li').length === 7, 'pages: ' + $('reportPages').querySelectorAll('li').length);
+  });
+
+  await check('download after the session expired on the report', async () => {
+    state.valid = false;
+    const before = state.posts;
+    state.unauthorized = 0;
+    $('download').click();
+    await until(() => state.blobs === 1 && !$('go').disabled, 'the zip', 5000);
+    assert(state.unauthorized >= 2, 'expected parallel 401s, got ' + state.unauthorized);
+    assert(state.posts === before + 1, 'session posts after download: ' + (state.posts - before));
+    assert(/Saved/.test($('statusTitle').textContent), 'status: ' + $('statusTitle').textContent);
+  });
+
+  window.__results = results;
+  const passed = results.filter(r => r.ok).length;
+  document.getElementById('result').textContent = (passed === results.length ? 'PASS ' : 'FAIL ') + passed + '/' + results.length +
+    '\n' + results.filter(r => !r.ok).map(r => r.name + ': ' + r.detail).join('\n');
+})();
+</script>
+</body>
+</html>

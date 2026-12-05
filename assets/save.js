@@ -96,21 +96,31 @@
         widgetId = ts.render(turnstileBox, {
           sitekey: config.turnstileSiteKey, action: 'scan', execution: 'execute', appearance: 'interaction-only',
           callback: t => tokenWaiter && tokenWaiter.resolve(t),
+          // The check needs a click: bring the widget into view (the visitor may be scrolled down to the report).
+          'before-interactive-callback': () => turnstileBox.scrollIntoView({ block: 'center', behavior: 'smooth' }),
           'error-callback': () => tokenWaiter && tokenWaiter.reject(new Error('মানুষ যাচাই ব্যর্থ · The human check failed'))
         });
       } else ts.reset(widgetId);
       ts.execute(widgetId);
     });
   }
-  async function openSession(renew) {
-    if (!needsSession() || (sessionOpen && !renew)) return;
-    const signal = controller ? controller.signal : undefined;
-    const token = await turnstileToken(signal);
-    const r = await fetch('api/session', { method: 'POST', credentials: 'same-origin', signal,
-      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
-    const body = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((body && body.detail) || 'সেশন খোলা যায়নি · Could not start a session');
-    sessionOpen = true;
+  // Up to six requests can hit 401 together (e.g. Download after the report sat open past the cookie's 15 minutes):
+  // they all wait for one shared Turnstile check and session request.
+  let sessionPending = null;
+  function openSession(renew) {
+    if (!needsSession() || (sessionOpen && !renew)) return Promise.resolve();
+    if (!sessionPending) {
+      sessionPending = (async () => {
+        const signal = controller ? controller.signal : undefined;
+        const token = await turnstileToken(signal);
+        const r = await fetch('api/session', { method: 'POST', credentials: 'same-origin', signal,
+          headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
+        const body = await r.json().catch(() => null);
+        if (!r.ok) throw new Error((body && body.detail) || 'সেশন খোলা যায়নি · Could not start a session');
+        sessionOpen = true;
+      })().finally(() => { sessionPending = null; });
+    }
+    return sessionPending;
   }
 
   // --- Report ---
