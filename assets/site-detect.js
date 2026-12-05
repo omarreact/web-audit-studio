@@ -35,7 +35,7 @@
     ['react', 'React', 'app-framework', 3, 'React root markup', /data-reactroot|id=["']root["'][^>]*react/]
   ];
   const LIBRARIES = [
-    ['jQuery', /jquery(?:[.-][\d.]+)?(?:\.min)?\.js|jquery-migrate/],
+    ['jQuery', /jquery[\w.-]*\.js|jquery-migrate/],
     ['Bootstrap', /bootstrap(?:\.bundle)?(?:\.min)?\.(?:css|js)/],
     ['Tailwind CSS', /tailwindcss|tailwind(?:\.min)?\.css/],
     ['GSAP', /gsap(?:\.min)?\.js|scrolltrigger(?:\.min)?\.js|\/libs\/gsap\//],

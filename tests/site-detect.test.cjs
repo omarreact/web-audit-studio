@@ -108,3 +108,9 @@ test('asset weights by kind', () => {
   ]);
   assert.deepEqual(w, { html: 23, css: 6, js: 100, images: 1000, fonts: 50, media: 5000, other: 4, total: 6183 });
 });
+
+test('jquery with a hashed file name', () => {
+  const html = '<script src="https://d3e54v103j8qbb.cloudfront.net/js/jquery-3.5.1.min.dc5e7f18c8.js?site=6aa7" type="text/javascript"></script>';
+  assert.ok(names(SiteDetect.detect([page(html)]).libraries).includes('jQuery'));
+  assert.ok(!names(SiteDetect.detect([page('<p>jquery is great</p>')]).libraries).includes('jQuery'));
+});
