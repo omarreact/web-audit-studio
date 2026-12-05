@@ -77,6 +77,26 @@
       <ul id="weightList" class="weights"></ul>
     </section>
 
+    <section id="wpTheme" class="card wp" hidden>
+      <p class="card-title">WordPress থিম · WordPress theme</p>
+      <p class="muted">হোম পেজ থেকে ক্লাসিক থিম: style.css, functions.php, header.php, index.php, footer.php আর assets/। আবার কিছু নামানো হবে না। Classic theme from the home page, built from this download.</p>
+      <div class="fields">
+        <label>থিমের নাম · Theme Name <input id="wpName" maxlength="60" autocomplete="off"></label>
+        <small class="field-error" data-error-for="name"></small>
+        <label>স্লাগ · Slug <input id="wpSlug" maxlength="40" autocomplete="off" spellcheck="false"></label>
+        <small class="field-error" data-error-for="slug"></small>
+        <label>লেখক · Author <input id="wpAuthor" maxlength="80" autocomplete="off"></label>
+        <small class="field-error" data-error-for="author"></small>
+        <label>লেখকের লিংক · Author URI <input id="wpAuthorUri" type="url" placeholder="https://" autocomplete="off" spellcheck="false"></label>
+        <small class="field-error" data-error-for="authorUri"></small>
+        <label>ভার্সন · Version <input id="wpVersion" value="1.0.0" autocomplete="off" spellcheck="false"></label>
+        <small class="field-error" data-error-for="version"></small>
+        <label>বর্ণনা · Description <input id="wpDescription" maxlength="300" autocomplete="off"></label>
+        <small class="field-error" data-error-for="description"></small>
+      </div>
+      <button type="button" id="wpBuild" class="primary">থিম জিপ নিন · Download theme</button>
+    </section>
+
     <p id="transportNote" class="note"></p>
 
     <section class="card ext">
@@ -102,6 +122,7 @@
   <script src="vendor/jszip.min.js"></script>
   <script src="assets/mirror-core.js"></script>
   <script src="assets/site-detect.js"></script>
+  <script src="assets/wp-theme.js"></script>
   <script src="assets/save.js"></script>
 </body>
 </html>

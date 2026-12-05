@@ -195,3 +195,11 @@ input::placeholder { color: var(--muted); }
 .legal p { margin: 0.35rem 0 0; }
 .legal a { color: var(--fg); }
 @media (max-width: 420px) { .facts > div { grid-template-columns: 1fr; gap: 0.25rem; } .weights li { grid-template-columns: 6rem 1fr 4rem; } }
+
+/* WordPress theme panel */
+.wp .fields { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 1rem; }
+.wp .fields label { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.4rem; }
+.wp .fields input { height: 2.5rem; font-weight: 400; }
+.field-error { color: var(--danger); font-size: 0.75rem; min-height: 0; }
+.field-error:empty { display: none; }
+.wp #wpBuild { width: 100%; margin-top: 1rem; }

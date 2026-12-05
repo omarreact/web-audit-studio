@@ -5,8 +5,8 @@
   const form = $('form'), go = $('go'), urlInput = $('url'), errorBox = $('error');
   const statusBox = $('status'), statusTitle = $('statusTitle'), statusDetail = $('statusDetail');
   const bar = $('bar'), current = $('current'), cancel = $('cancel'), again = $('again'), notes = $('notes');
-  const report = $('report'), download = $('download'), weightsBox = $('weights'), turnstileBox = $('turnstile');
-  let busy = false, controller = null, lastBlob = null, lastName = 'website.zip', proceed = null;
+  const report = $('report'), download = $('download'), weightsBox = $('weights'), turnstileBox = $('turnstile'), wpBox = $('wpTheme');
+  let busy = false, controller = null, lastBlob = null, lastName = 'website.zip', proceed = null, lastResult = null;
   let transport = null, transportLimit = 0, shimSource = null, config = {};
 
   try { if (localStorage.getItem('site-save-theme') === 'light') document.documentElement.classList.add('light'); } catch (e) {}
@@ -40,6 +40,7 @@
   $('reportCancel').addEventListener('click', stop);
   download.addEventListener('click', () => { if (proceed) proceed(); });
   again.addEventListener('click', () => { if (lastBlob) save(lastBlob, lastName); });
+  $('wpBuild').addEventListener('click', buildTheme);
   $('getExtension').addEventListener('click', buildExtensionZip);
   const prefill = new URLSearchParams(location.search).get('url');
   if (prefill) urlInput.value = prefill;
@@ -223,13 +224,46 @@
     weightsBox.hidden = false;
   }
 
+  // --- WordPress theme from the finished download (no refetch) ---
+  const WP_FIELDS = { name: 'wpName', slug: 'wpSlug', author: 'wpAuthor', authorUri: 'wpAuthorUri', version: 'wpVersion', description: 'wpDescription' };
+  function showThemePanel(result) {
+    let host = '';
+    try { host = new URL(result.report.source).hostname.replace(/^www\./, ''); } catch (e) { /* keep empty */ }
+    const index = result.files.find(f => f.path === 'index.html');
+    const title = index && typeof index.data === 'string' ? SiteDetect.headMeta(index.data, result.report.source).title : '';
+    const slug = host.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+/, '').replace(/-+$/, '').slice(0, 40).replace(/-+$/, '');
+    $('wpName').value = (title || host || 'Site theme').slice(0, 60).trim();
+    $('wpSlug').value = slug || 'site-theme';
+    $('wpDescription').value = host ? 'Classic theme converted from ' + host : '';
+    if (!$('wpVersion').value) $('wpVersion').value = '1.0.0';
+    for (const el of document.querySelectorAll('[data-error-for]')) el.textContent = '';
+    wpBox.hidden = false;
+  }
+  async function buildTheme() {
+    if (!lastResult) return;
+    const fields = {};
+    for (const [key, id] of Object.entries(WP_FIELDS)) fields[key] = $(id).value.trim();
+    const check = WpTheme.validate(fields);
+    for (const el of document.querySelectorAll('[data-error-for]')) el.textContent = check.errors[el.getAttribute('data-error-for')] || '';
+    if (!check.ok) return;
+    const button = $('wpBuild');
+    button.disabled = true;
+    try {
+      const zip = new JSZip();
+      for (const f of WpTheme.build(lastResult, fields)) zip.file(f.path, f.data);
+      save(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), fields.slug + '.zip');
+    } catch (e) {
+      fail('থিম তৈরি করা যায়নি · Could not build the theme: ' + (e && e.message));
+    } finally { button.disabled = false; }
+  }
+
   async function start() {
     if (busy) return;
     let url;
     try { url = normalize(urlInput.value); } catch (e) { fail(e.message); return; }
     urlInput.value = url;
     errorBox.hidden = true; notes.hidden = true; notes.textContent = ''; again.hidden = true;
-    report.hidden = true; weightsBox.hidden = true;
+    report.hidden = true; weightsBox.hidden = true; wpBox.hidden = true; lastResult = null;
     busy = true; go.disabled = true; cancel.hidden = false;
     controller = new AbortController();
     const signal = controller.signal;
@@ -276,7 +310,8 @@
       renderWeights(result.files);
       again.hidden = false;
       save(blob, lastName);
-      document.dispatchEvent(new CustomEvent('site-save:done', { detail: result }));
+      lastResult = result;
+      showThemePanel(result);
     } catch (e) {
       statusBox.hidden = true;
       if (e && e.name === 'AbortError') fail('বাতিল করা হয়েছে · Cancelled');

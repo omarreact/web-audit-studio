@@ -47,7 +47,7 @@
         robots: { status: 200 }, sitemap: { files: 1, urls: 2 }
       });
       ro.onProgress && ro.onProgress({ phase: 'assets', pages: 2, assets: 1, bytes: 4096, failed: 0, current: url + 'a.css' });
-      return { files: [{ path: 'index.html', data: home }, { path: 'about.html', data: about }, { path: 'css/a.css', data: 'body{}' }],
+      return { files: [{ path: 'index.html', data: home.replace('</title>', '</title><link rel="stylesheet" href="css/a.css">') }, { path: 'about.html', data: about }, { path: 'css/a.css', data: 'body{}' }],
         report: { source: url, totals: { pages: 2, assets: 1, failed: 0 }, warnings: [] } };
     }
   });
@@ -84,14 +84,39 @@
     assert(visible($('weights')) && /CSS/.test($('weights').textContent) && /HTML/.test($('weights').textContent), 'weights: ' + $('weights').textContent);
   });
 
+  await check('wordpress theme from the same result', async () => {
+    assert(visible($('wpTheme')), '#wpTheme hidden');
+    assert(/^[a-z][a-z0-9-]*$/.test($('wpSlug').value), 'default slug: ' + $('wpSlug').value);
+    assert($('wpVersion').value === '1.0.0', 'default version: ' + $('wpVersion').value);
+    $('wpSlug').value = 'Bad Slug';
+    $('wpAuthor').value = '';
+    $('wpBuild').click();
+    await sleep(100);
+    assert(blobs.length === 1, 'zip built with bad fields');
+    assert(doc.querySelector('[data-error-for="slug"]').textContent.length > 0, 'no slug error');
+    assert(doc.querySelector('[data-error-for="author"]').textContent.length > 0, 'no author error');
+    $('wpSlug').value = 'fexiva';
+    $('wpAuthor').value = 'PINCODE IT';
+    $('wpBuild').click();
+    await until(() => blobs.length === 2, 'theme zip');
+    assert(downloads[downloads.length - 1] === 'fexiva.zip', 'name: ' + downloads[downloads.length - 1]);
+    assert(doc.querySelector('[data-error-for="slug"]').textContent === '', 'slug error kept');
+    const zip = await win.JSZip.loadAsync(blobs[1]);
+    for (const f of ['fexiva/style.css', 'fexiva/functions.php', 'fexiva/header.php', 'fexiva/index.php', 'fexiva/footer.php', 'fexiva/assets/css/a.css'])
+      assert(zip.file(f), 'missing ' + f);
+    assert(/Author: PINCODE IT/.test(await zip.file('fexiva/style.css').async('string')), 'style.css header');
+  });
+
   await check('cancel on the report', async () => {
+    const before = blobs.length;
     $('go').click();
     await until(() => visible($('report')) && visible($('download')), '#report again');
     assert(!visible($('weights')), 'old weights still shown');
+    assert(!visible($('wpTheme')), 'old theme panel still shown');
     $('cancel').click();
     await until(() => !$('error').hidden, 'cancel message');
     assert(/বাতিল করা হয়েছে · Cancelled/.test($('error').textContent), 'error: ' + $('error').textContent);
-    assert(blobs.length === 1, 'blob created after cancel: ' + blobs.length);
+    assert(blobs.length === before, 'blob created after cancel: ' + blobs.length);
     assert(!$('go').disabled, '#go still disabled');
     assert(!visible($('download')), 'download button still offered');
   });
