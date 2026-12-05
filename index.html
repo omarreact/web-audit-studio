@@ -15,7 +15,7 @@
       <button type="button" id="theme" class="icon" aria-label="থিম বদলান">◐</button>
     </header>
     <h1>পুরো ওয়েবসাইট অফলাইনে সেভ করুন</h1>
-    <p class="lead">লিংক দিন। সব পেজ, CSS, JavaScript, ছবি, ফন্ট আর অ্যানিমেশন এক জিপে আসবে। আনজিপ করে <strong>index.html</strong> খুললেই ইন্টারনেট ছাড়া হুবহু একই দেখাবে।</p>
+    <p class="lead">লিংক দিন। আগে পুরো সাইট স্ক্যান করে দেখাবে সেটা কী দিয়ে বানানো, তারপর সব পেজ, CSS, JavaScript, ছবি, ফন্ট আর অ্যানিমেশন এক জিপে আসবে। আনজিপ করে <strong>index.html</strong> খুললেই ইন্টারনেট ছাড়া হুবহু একই দেখাবে।</p>
 
     <form id="form" novalidate>
       <label for="url">ওয়েবসাইটের লিংক · Website URL</label>
@@ -32,7 +32,8 @@
         <label class="check"><input id="subdomains" type="checkbox"> সাবডোমেইনও (blog., docs.) · Include subdomains</label>
         <label class="check"><input id="robots" type="checkbox"> robots.txt মেনে চলুন · Respect robots.txt</label>
       </details>
-      <button type="submit" id="go" class="primary">ডাউনলোড করুন · Download</button>
+      <div id="turnstile" class="turnstile" hidden></div>
+      <button type="submit" id="go" class="primary">স্ক্যান করুন · Scan</button>
     </form>
 
     <p id="error" class="error" role="alert" hidden></p>
@@ -49,6 +50,33 @@
       <ul id="notes" class="notes" hidden></ul>
     </section>
 
+    <section id="report" class="card report" hidden aria-live="polite">
+      <p class="card-title">কী দিয়ে বানানো · Built with</p>
+      <p id="reportSummary" class="muted"></p>
+      <dl class="facts">
+        <div><dt>প্ল্যাটফর্ম · Platform</dt><dd id="reportPlatform"></dd></div>
+        <div><dt>ফ্রেমওয়ার্ক · Frameworks</dt><dd id="reportFrameworks"></dd></div>
+        <div><dt>লাইব্রেরি · Libraries</dt><dd id="reportLibraries"></dd></div>
+        <div><dt>অ্যানালিটিক্স · Analytics</dt><dd id="reportAnalytics"></dd></div>
+        <div><dt>হোস্টিং ও CDN · Hosting</dt><dd id="reportHosting"></dd></div>
+        <div id="reportWordpressRow" hidden><dt>WordPress</dt><dd id="reportWordpress"></dd></div>
+        <div><dt>পেজ · Pages</dt><dd><details id="reportPages"><summary></summary><ul class="pages"></ul></details></dd></div>
+        <div><dt>SEO · Head</dt><dd id="reportHead"></dd></div>
+        <div><dt>robots · sitemap</dt><dd id="reportCrawl"></dd></div>
+        <div><dt>হোম পেজের রেসপন্স · Response</dt><dd id="reportResponse"></dd></div>
+        <div><dt>নোট · Notes</dt><dd><ul id="reportNotes" class="notes"></ul></dd></div>
+      </dl>
+      <div class="actions">
+        <button type="button" id="download" class="primary">পুরো সাইট ডাউনলোড · Download the whole site</button>
+        <button type="button" id="reportCancel" class="quiet">বাতিল · Cancel</button>
+      </div>
+    </section>
+
+    <section id="weights" class="card" hidden>
+      <p class="card-title">ফাইলের ওজন · Asset weight</p>
+      <ul id="weightList" class="weights"></ul>
+    </section>
+
     <p id="transportNote" class="note"></p>
 
     <section class="card ext">
@@ -60,14 +88,20 @@
 
     <ol class="steps">
       <li><span>১</span><div><b>লিংক দিন</b><p>যে সাইট রাখতে চান, তার ঠিকানা বসান।</p></div></li>
-      <li><span>২</span><div><b>ডাউনলোড করুন</b><p>সব পেজ আর ফাইল নামে; জিপ Downloads ফোল্ডারে যায়।</p></div></li>
-      <li><span>৩</span><div><b>index.html খুলুন</b><p>ইন্টারনেট ছাড়াই সব পেজ, ছবি, ফন্ট, অ্যানিমেশন চলবে।</p></div></li>
+      <li><span>২</span><div><b>স্ক্যান করে দেখুন</b><p>সব পেজ পড়ে দেখায় প্ল্যাটফর্ম, ফ্রেমওয়ার্ক, লাইব্রেরি আর হোস্টিং।</p></div></li>
+      <li><span>৩</span><div><b>ডাউনলোড করুন</b><p>সব পেজ আর ফাইল নামে; জিপ Downloads ফোল্ডারে যায়।</p></div></li>
+      <li><span>৪</span><div><b>index.html খুলুন</b><p>ইন্টারনেট ছাড়াই সব পেজ, ছবি, ফন্ট, অ্যানিমেশন চলবে।</p></div></li>
     </ol>
     <p class="note">লগইনের ভিতরের পেজ, সার্ভারের কাজ (ফর্ম পাঠানো, সার্চ, পেমেন্ট) আর অন্য সাইটের এম্বেড (YouTube, ম্যাপ) অফলাইনে চলে না। শুধু যে সাইট কপি করার অধিকার আছে, সেটাই সেভ করুন।</p>
+    <footer class="legal">
+      <p><b>দায়িত্বশীল ব্যবহার · Responsible use:</b> শুধু নিজের বা অনুমতি আছে এমন সাইট আর্কাইভ বা কনভার্ট করুন। Only archive or convert websites you own or have permission to use.</p>
+      <p>© PINCODE IT · <a href="mailto:admin@pincodeit.com">admin@pincodeit.com</a></p>
+    </footer>
     <p class="foot"><a href="tools.html">সব টুলস / All tools</a> · <a href="api-intelligence.html">API &amp; Server Intelligence</a> · <a href="studio.html">পুরনো স্টুডিও</a></p>
   </main>
   <script src="vendor/jszip.min.js"></script>
   <script src="assets/mirror-core.js"></script>
+  <script src="assets/site-detect.js"></script>
   <script src="assets/save.js"></script>
 </body>
 </html>
