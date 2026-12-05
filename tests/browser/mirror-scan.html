@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SiteMirror scan pause</title></head>
+<body>
+<pre id="result">running…</pre>
+<script src="../../assets/mirror-core.js"></script>
+<script>
+(async function () {
+  const enc = s => new TextEncoder().encode(s);
+  const site = {
+    'https://fixture.test/': { type: 'text/html', body: '<!doctype html><title>Home</title><link rel="stylesheet" href="/a.css"><a href="/about">About</a><a href="/blog">Blog</a><img src="/logo.png"><form></form>' },
+    'https://fixture.test/about': { type: 'text/html', body: '<!doctype html><title>About</title><a href="/">Home</a><script type="module" src="/m.js"><\/script>' },
+    'https://fixture.test/blog': { type: 'text/html', body: '<!doctype html><title>Blog</title><a href="/">Home</a>' },
+    'https://fixture.test/a.css': { type: 'text/css', body: 'body{color:red}' },
+    'https://fixture.test/logo.png': { type: 'image/png', body: 'png' },
+    'https://fixture.test/m.js': { type: 'text/javascript', body: 'export {}' },
+    'https://fixture.test/robots.txt': { type: 'text/plain', body: 'User-agent: *\nSitemap: https://fixture.test/sitemap.xml' },
+    'https://fixture.test/sitemap.xml': { type: 'application/xml', body: '<urlset><url><loc>https://fixture.test/blog</loc></url></urlset>' }
+  };
+  function transport(log) {
+    return async (url, ctx) => {
+      log.push((ctx && ctx.kind) || 'asset');
+      const hit = site[url.replace(/#.*$/, '')];
+      if (!hit) return { ok: true, status: 404, url, type: 'text/html', bytes: enc('not found'), meta: null };
+      return { ok: true, status: 200, url, type: hit.type, bytes: enc(hit.body), meta: { server: 'test' } };
+    };
+  }
+  const results = [];
+  async function check(name, fn) {
+    try { await fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, detail: String(e && e.stack || e) }); }
+  }
+  const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+  await check('hook gets every page before any asset', async () => {
+    const log = [];
+    let seen = null, assetCallsBeforeHook = -1;
+    const mirror = SiteMirror.create({ fetch: transport(log), shimSource: '' });
+    const result = await mirror.run('https://fixture.test/', { onScanned: async scan => {
+      seen = scan;
+      assetCallsBeforeHook = log.filter(k => k !== 'page' && k !== 'data').length;
+      await new Promise(r => setTimeout(r, 30));
+    } });
+    assert(seen, 'hook not called');
+    assert(seen.pages.length === 3, 'pages ' + seen.pages.length);
+    assert(seen.pages.map(p => p.title).sort().join() === 'About,Blog,Home', 'titles ' + seen.pages.map(p => p.title));
+    assert(seen.pages.every(p => p.doc && p.meta && p.meta.server === 'test'), 'doc/meta missing');
+    assert(seen.assetsQueued >= 2, 'assetsQueued ' + seen.assetsQueued);
+    assert(seen.moduleScripts === 1 && seen.forms === 1, 'counters ' + seen.moduleScripts + '/' + seen.forms);
+    assert(seen.robots && seen.robots.status === 200, 'robots ' + JSON.stringify(seen.robots));
+    assert(seen.sitemap && seen.sitemap.files === 1 && seen.sitemap.urls === 1, 'sitemap ' + JSON.stringify(seen.sitemap));
+    assert(seen.root === 'https://fixture.test/', 'root ' + seen.root);
+    assert(assetCallsBeforeHook === 0, 'asset calls before hook: ' + assetCallsBeforeHook);
+    assert(result.report.totals.pages === 3, 'result pages');
+  });
+
+  await check('hook throw cancels', async () => {
+    const log = [];
+    const mirror = SiteMirror.create({ fetch: transport(log), shimSource: '' });
+    let error = null;
+    try {
+      await mirror.run('https://fixture.test/', { onScanned: () => { throw Object.assign(new Error('stop'), { name: 'AbortError' }); } });
+    } catch (e) { error = e; }
+    assert(error && error.name === 'AbortError', 'expected AbortError, got ' + (error && error.name));
+    assert(log.filter(k => k !== 'page' && k !== 'data').length === 0, 'assets were fetched');
+  });
+
+  await check('no hook is unchanged', async () => {
+    const mirror = SiteMirror.create({ fetch: transport([]), shimSource: '' });
+    const result = await mirror.run('https://fixture.test/');
+    assert(result.report.totals.pages === 3, 'pages ' + result.report.totals.pages);
+    assert(result.report.totals.assets >= 2, 'assets ' + result.report.totals.assets);
+  });
+
+  window.__results = results;
+  const passed = results.filter(r => r.ok).length;
+  document.getElementById('result').textContent = (passed === results.length ? 'PASS ' : 'FAIL ') + passed + '/' + results.length +
+    '\n' + results.filter(r => !r.ok).map(r => r.name + ': ' + r.detail).join('\n');
+})();
+</script>
+</body>
+</html>
