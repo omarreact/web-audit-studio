@@ -11,7 +11,8 @@ const root = resolve(here, '../..');
 const out = join(here, 'public');
 const PAGES = 'https://omarreact.github.io/web-audit-studio/';
 const COPY = ['favicon.svg', 'assets/save.css', 'assets/mirror-core.js', 'assets/offline-shim.js', 'assets/site-detect.js', 'assets/wp-theme.js',
-  'vendor/jszip.min.js'];
+  'assets/og-image.png', 'assets/fonts/inter-latin-wght-normal.woff2', 'assets/fonts/noto-sans-bengali-bengali-wght-normal.woff2',
+  'assets/fonts/LICENSE-Inter.txt', 'assets/fonts/LICENSE-NotoSansBengali.txt', 'vendor/jszip.min.js'];
 
 const read = p => readFileSync(join(root, p), 'utf8');
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 10);
@@ -64,6 +65,11 @@ for (const p of ['assets/site-config.js', 'assets/save.js', 'assets/save.css', '
   if (!html.includes(p + '?v=')) throw new Error('index.html: ' + p + ' is not referenced');
 }
 write('index.html', html);
+
+// SEO files for search engines (the /api/ routes are not pages).
+const SITE = 'https://save.pincodeit.com/';
+write('robots.txt', ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /extension/', '', 'Sitemap: ' + SITE + 'sitemap.xml', ''].join('\n'));
+write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' + SITE + '</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>\n</urlset>\n');
 
 cpSync(join(root, 'extension'), join(out, 'extension'), { recursive: true });
 
