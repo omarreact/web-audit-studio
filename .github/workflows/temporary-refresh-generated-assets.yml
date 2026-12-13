@@ -1,0 +1,33 @@
+name: Temporary generated asset refresh
+on:
+  push:
+    branches:
+      - feat/restore-wide-white-and-detailed-scan
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/restore-wide-white-and-detailed-scan
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install build tools
+        run: npm ci --no-audit --no-fund
+      - name: Regenerate checked-in build outputs
+        run: npm run build
+      - name: Commit regenerated outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/tailwind.css single-file.html
+          if git diff --cached --quiet; then
+            echo "No generated files changed"
+          else
+            git commit -m "build: regenerate compiled Tailwind and portable scanner"
+            git push origin HEAD:feat/restore-wide-white-and-detailed-scan
+          fi
