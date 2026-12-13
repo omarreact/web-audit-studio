@@ -9,10 +9,12 @@
   let busy = false, controller = null, lastBlob = null, lastName = 'website.zip', proceed = null, lastResult = null;
   let transport = null, transportLimit = 0, shimSource = null, config = {};
 
-  try { if (localStorage.getItem('site-save-theme') === 'light') document.documentElement.classList.add('light'); } catch (e) {}
+  // Black & white theme: light by default, the button switches to dark and remembers it.
+  try { if (localStorage.getItem('site-save-theme-v2') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
   $('theme').addEventListener('click', () => {
-    const light = document.documentElement.classList.toggle('light');
-    try { localStorage.setItem('site-save-theme', light ? 'light' : 'dark'); } catch (e) {}
+    const dark = document.documentElement.classList.toggle('dark');
+    document.documentElement.classList.toggle('light', !dark);
+    try { localStorage.setItem('site-save-theme-v2', dark ? 'dark' : 'light'); } catch (e) {}
   });
 
   // save.pincodeit.com ships its proxy settings in assets/site-config.js, so a page load costs no Worker call.
