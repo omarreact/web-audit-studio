@@ -783,7 +783,7 @@ function scanReport(){
  const pages=[...state.pages].map(entry=>({url:entry[0],...entry[1]})),captured=[...state.assets.values()].filter(a=>a.status==='success');
  const htmlBytes=pages.reduce((n,p)=>n+(p.htmlBytes||0),0),durationMs=state.started&&state.finished?Math.max(0,Date.parse(state.finished)-Date.parse(state.started)):0;
  const severityCounts=state.findings.reduce((n,f)=>(n[f.severity]=(n[f.severity]||0)+1,n),{});
- return {app:'Web Audit Studio',version:'2.1.0',started:state.started,finished:state.finished,durationMs,target:state.root,origin:state.origin,
+ return {app:'Web Audit Studio',version:'2.0.0',started:state.started,finished:state.finished,durationMs,target:state.root,origin:state.origin,
  summary:{pagesScanned:pages.length,assetsDiscovered:state.assets.size,assetsCaptured:captured.length,failedRequests:state.failed.size,findings:state.findings.length,findingsBySeverity:severityCounts,htmlBytes,assetBytes:state.totalAssetBytes,robotsRules:state.robots.length,sitemapsFound:state.sitemaps.length},
  stack:state.stack,confidence:state.confidence,evidence:state.evidence,libraries:state.libraries,robots:state.robots,sitemaps:state.sitemaps,
  limits:{pageCap:100,depthCap:4,assetCap:250,perAssetMB:12,totalAssetMB:100},
