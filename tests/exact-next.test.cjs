@@ -197,3 +197,29 @@ test('the server cannot be pointed outside site/', async () => {
     }
   });
 });
+
+// ---------- Task 4: source recovery ----------
+test('extractSources keeps app files with content and drops node_modules, traversal and empty entries', () => {
+  const map = JSON.stringify({ version: 3,
+    sources: ['webpack://_N_E/./app/page.tsx', 'webpack://_N_E/./node_modules/react/index.js', '../../etc/passwd', 'webpack://_N_E/./app/no-content.tsx'],
+    sourcesContent: ['export default 1', 'x', 'y', null] });
+  assert.deepEqual(ExactNext.extractSources(map), [{ path: 'app/page.tsx', content: 'export default 1' }]);
+  assert.deepEqual(ExactNext.extractSources('not json'), []);
+  assert.deepEqual(ExactNext.extractSources(JSON.stringify({ version: 3, sources: ['a.ts'] })), []);
+});
+
+test('includeSources saves the source map untouched and rebuilds sources/', async () => {
+  const site = fx.makeSite();
+  const result = await ExactNext.create({ fetch: fx.transportFor(site), includeSources: true }).run('https://fixture.example/');
+  const files = byPath(result);
+  assert.equal(Buffer.from(files.get('sources/app/page.tsx')).toString(), 'export default function Page() { return null; }');
+  assert.ok(same(files.get('site/_next/static/chunks/main.js.map'), site.get('https://fixture.example/_next/static/chunks/main.js.map').bytes));
+  assert.equal(result.report.totals.sources, 1);
+});
+
+test('without includeSources no source map is requested and sources/ is absent', async () => {
+  const log = [];
+  const result = await ExactNext.create({ fetch: fx.transportFor(fx.makeSite(), log) }).run('https://fixture.example/');
+  assert.ok(!log.some(u => u.endsWith('.map')));
+  assert.ok(!result.files.some(f => f.path.startsWith('sources/')));
+});

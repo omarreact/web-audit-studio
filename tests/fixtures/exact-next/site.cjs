@@ -21,6 +21,7 @@ function makeSite() {
   put('/about', 'text/html; charset=utf-8', ABOUT);
   put('/_next/static/chunks/main.js', 'application/javascript', MAIN_JS);
   put('/_next/static/chunks/lazy.js', 'application/javascript', 'console.log("lazy")');
+  put('/_next/static/chunks/main.js.map', 'application/json', JSON.stringify({ version: 3, sources: ['webpack://_N_E/./app/page.tsx', 'webpack://_N_E/./node_modules/react/index.js'], sourcesContent: ['export default function Page() { return null; }', 'module.exports = {};'] }));
   put('/_next/static/css/app.css', 'text/css', APP_CSS);
   put('/_next/static/media/f.woff2', 'font/woff2', WOFF2);
   put('/_next/image?url=%2Flogo.png&w=64&q=75', 'image/webp', WEBP);

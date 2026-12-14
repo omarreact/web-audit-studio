@@ -147,6 +147,23 @@
     ];
   }
 
+  // Rebuilds readable project files from a source map's embedded sourcesContent.
+  function extractSources(mapJson) {
+    let map;
+    try { map = JSON.parse(mapJson); } catch (e) { return []; }
+    if (!map || !Array.isArray(map.sources) || !Array.isArray(map.sourcesContent)) return [];
+    const out = [];
+    map.sources.forEach((src, i) => {
+      const content = map.sourcesContent[i];
+      if (typeof src !== 'string' || typeof content !== 'string') return;
+      const clean = src.replace(/^[a-z][\w+.-]*:\/\/[^/]*\//i, '').replace(/^\.\//, '').replace(/\?.*$/, '');
+      const parts = clean.split('/');
+      if (!clean || clean.startsWith('/') || parts.some(p => p === '..' || p === '.' || p === 'node_modules' || p === '')) return;
+      out.push({ path: parts.join('/'), content });
+    });
+    return out;
+  }
+
   function create(userOptions) {
     const opt = Object.assign({}, DEFAULTS, userOptions || {});
     if (typeof opt.fetch !== 'function') throw new Error('ExactNext needs a fetch transport');
@@ -157,7 +174,7 @@
       const progress = runOptions.onProgress || (() => {});
       const helpers = mirrorHelpers();
       const used = new Set(), entries = {}, files = [], seen = new Set(), failed = [], external = new Set(), warnings = [];
-      const pages = [], assetQueue = [], pageQueue = [], dataQueue = [];
+      const pages = [], assetQueue = [], pageQueue = [], dataQueue = [], mapQueue = [], sources = new Map();
       let bytes = 0, origin = '', siteHost = '', assetCount = 0, truncated = false, buildId = '';
 
       const check = () => { if (signal && signal.aborted) throw abortError(); };
@@ -289,6 +306,11 @@
         assetCount++;
         const kind = textKind(url, res.type);
         if (kind) discoverText(utf8(res.bytes), kind, res.url || url);
+        if (kind === 'js' && opt.includeSources) {
+          const m = /\/\/[#@]\s*sourceMappingURL=(\S+)\s*$/.exec(utf8(res.bytes));
+          const u = m && resolve(m[1], res.url || url);
+          if (u && sameSite(u) && !seen.has(u.href)) { seen.add(u.href); mapQueue.push(u.href); }
+        }
         emit('assets', url);
       };
       const workQuiet = async url => {
@@ -305,11 +327,20 @@
       };
       await drain(assetQueue, work);
       await drain(dataQueue, workQuiet);
+      if (opt.includeSources) {
+        await drain(mapQueue, async url => {
+          let res;
+          try { res = await get(url, 'data'); } catch (e) { if (isAbort(e)) throw e; return; }
+          if (res.status >= 400 || !store(url, res, false)) return;
+          assetCount++;
+          for (const f of extractSources(utf8(res.bytes))) sources.set(f.path, f.content);
+        });
+      }
 
       emit('packing', '');
       const report = {
         tool: 'Web Audit Studio ExactNext', version: VERSION, mode: 'exact-next', source: startKey, createdAt: new Date().toISOString(),
-        totals: { pages: pages.length, assets: assetCount, bytes, failed: failed.length },
+        totals: { pages: pages.length, assets: assetCount, bytes, failed: failed.length, sources: sources.size },
         externalAssets: [...external].slice(0, 500), failed: failed.slice(0, 2000), warnings
       };
       if (external.size) report.warnings.push(external.size + ' file(s) come from other websites and still load from the internet.');
@@ -322,6 +353,7 @@
         'Run it with Node.js 18+ (open-exact.bat / .command / .sh, or: node serve.mjs), then open http://127.0.0.1:8642/',
         'Files hosted on other websites still need the internet. Server code and secrets are never part of a website download.',
         'Only download websites you have the right to copy.', ''].join('\n') });
+      for (const [p, content] of sources) files.push({ path: 'sources/' + p, data: content });
       files.push({ path: 'serve.mjs', data: serverSource() });
       for (const f of launchers()) files.push(f);
       return { files, report };
@@ -330,5 +362,5 @@
     return { run, options: opt };
   }
 
-  return { VERSION, isNextHtml, manifestKey, fileFor, create, serverSource, _internals: { mediaType, fnv, segments, scanHtml } };
+  return { VERSION, isNextHtml, manifestKey, fileFor, create, serverSource, extractSources, _internals: { mediaType, fnv, segments, scanHtml } };
 });
