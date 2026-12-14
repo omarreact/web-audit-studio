@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0 — 2026-12-14
+
+### Added
+- **Exact Next.js build** mode (`assets/exact-next.js`): for Next.js sites the built output is saved byte-for-byte under `site/` with a `manifest.json` and a Node replay server (`serve.mjs`, launchers `open-exact.*`), so the copy runs like the original. Nothing is rewritten. Files hosted on other websites stay online and are listed in `EXPORT_REPORT.json`.
+- **Auto mode** (default): Next.js pages get the exact build, every other site gets the Offline HTML copy.
+- Optional source recovery: with public source maps, readable project files are rebuilt into `sources/`.
+- New downloader page look (`assets/save-glass.css`, `assets/save-ui.js`): glass cards, dock-style navbar that slims on scroll, lit mode tabs, neon progress bar; respects reduced motion.
+- `tools/ui_screenshots.py` for visual checks.
+
+### Unchanged
+- Offline HTML modes (whole site, this page only), the Chrome extension and `assets/mirror-core.js`.
+
 ## 2.0.1 — 2026-12-03
 
 ### Fixed

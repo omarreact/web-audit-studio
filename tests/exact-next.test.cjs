@@ -233,3 +233,35 @@ test('pickMode sends Next.js pages to exact only when the user left it on auto',
   assert.equal(ExactNext.pickMode('site', next), 'site');
   assert.equal(ExactNext.pickMode('exact', plain), 'exact');
 });
+
+// ---------- Rate limits (found on a real site: the server proxy answered 429 to thousands of files) ----------
+function limited(site, url, failures) {
+  const base = fx.transportFor(site);
+  let left = failures;
+  return async (u, ctx) => {
+    if (u === url && left > 0) { left--; const e = new Error('Too many requests; please wait a moment'); e.status = 429; throw e; }
+    return base(u, ctx);
+  };
+}
+
+test('a file that is rate limited a few times is retried and saved', async () => {
+  const url = 'https://fixture.example/_next/static/chunks/lazy.js';
+  const result = await ExactNext.create({ fetch: limited(fx.makeSite(), url, 3), retryDelay: 1 }).run('https://fixture.example/');
+  assert.ok(byPath(result).has('site/_next/static/chunks/lazy.js'));
+  assert.ok(!result.report.failed.some(f => f.url === url));
+});
+
+test('a file that stays rate limited is reported as failed after the retries and the run still finishes', async () => {
+  const url = 'https://fixture.example/_next/static/chunks/lazy.js';
+  const result = await ExactNext.create({ fetch: limited(fx.makeSite(), url, 99), retryDelay: 1, retries: 3 }).run('https://fixture.example/');
+  assert.ok(!byPath(result).has('site/_next/static/chunks/lazy.js'));
+  assert.ok(result.report.failed.some(f => f.url === url && /too many requests/i.test(f.reason)));
+});
+
+test('an HTTP 429 response (direct transport) is retried the same way', async () => {
+  const site = fx.makeSite(), base = fx.transportFor(site);
+  let left = 2;
+  const fetchImpl = async (u, ctx) => (u.endsWith('/lazy.js') && left-- > 0) ? { ok: false, status: 429, url: u, type: 'text/plain', bytes: new Uint8Array() } : base(u, ctx);
+  const result = await ExactNext.create({ fetch: fetchImpl, retryDelay: 1 }).run('https://fixture.example/');
+  assert.ok(byPath(result).has('site/_next/static/chunks/lazy.js'));
+});

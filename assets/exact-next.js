@@ -79,7 +79,7 @@
   }
 
   // ---------- crawl engine ----------
-  const DEFAULTS = { maxPages: 500, maxBytes: 500 * 1024 * 1024, concurrency: 6, includeSources: false };
+  const DEFAULTS = { maxPages: 500, maxBytes: 500 * 1024 * 1024, concurrency: 6, includeSources: false, retries: 6, retryDelay: 1500 };
   const SKIP_SCHEME = /^(?:data:|blob:|javascript:|mailto:|tel:|sms:|about:|#)/i;
   const ASSET_EXT = /\.(?:css|m?js|json|png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|ttf|otf|eot|mp4|webm|mov|mp3|wav|ogg|pdf|txt|xml|webmanifest|lottie|riv|glb|gltf|wasm|zip|csv|map)$/i;
   const SKIPPED_LINK_RELS = /\b(?:canonical|alternate|prev|next|author|dns-prefetch|preconnect)\b/i;
@@ -186,12 +186,25 @@
       const check = () => { if (signal && signal.aborted) throw abortError(); };
       const emit = (phase, current) => { try { progress({ phase, current: current || '', pages: pages.length, assets: assetCount, failed: failed.length, bytes, maxPages: opt.maxPages }); } catch (e) { /* ignore */ } };
       const sameSite = u => u.origin === origin || bareHost(u.host) === siteHost;
+      const limitedError = e => e && (e.status === 429 || /too many requests|server is busy/i.test(String(e.message)));
+      const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+      // Servers (and the download proxy) answer 429 when a big site is pulled quickly: wait, then try again.
       async function get(url, kind) {
-        check();
-        const res = await opt.fetch(url, { kind, signal });
-        check();
-        if (!res || !(res.bytes instanceof Uint8Array)) throw new Error('Transport returned no data');
-        return res;
+        for (let attempt = 0; ; attempt++) {
+          check();
+          let res = null, error = null;
+          try { res = await opt.fetch(url, { kind, signal }); } catch (e) { if (isAbort(e) || !limitedError(e)) throw e; error = e; }
+          check();
+          if (res && res.status !== 429) {
+            if (!(res.bytes instanceof Uint8Array)) throw new Error('Transport returned no data');
+            return res;
+          }
+          if (attempt >= opt.retries) {
+            if (error) throw error;
+            return res;
+          }
+          await pause(Math.min(opt.retryDelay * Math.pow(2, attempt), 15000));
+        }
       }
       function resolve(raw, base) {
         const v = String(raw || '').trim();

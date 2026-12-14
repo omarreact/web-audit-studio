@@ -37,6 +37,20 @@ python tools/parity_check.py path/to/unzipped-site --widths 1440,390 --full
 
 **Verified on https://fexiva.webflow.io/ (2026-12-03):** 34 pages, 215 files, ~10 MB. All 34 pages × 2 widths pass: viewport difference 0.00%, full-page at most ~0.1% (sub-pixel animation timing), zero offline JavaScript errors.
 
+## Exact Next.js build · হুবহু Next.js বিল্ড
+
+For Next.js sites (auto-detected, or pick **Exact Next.js build**) the ZIP holds the original responses untouched:
+
+```text
+site/…                 every page, /_next/static chunks, CSS, fonts, images, in the original URL layout
+manifest.json          request path+query → file, content type, status
+serve.mjs              local replay server (Node 18+), also open-exact.bat / .command / .sh
+sources/…              only with "recover sources": rebuilt from public source maps
+EXPORT_REPORT.json     what was saved, what failed, files that stay online
+```
+
+Run `node serve.mjs`, then open http://127.0.0.1:8642/. Limits: server code, `.env` and unpublished source can never be downloaded; third-party hosts still load from the internet; client-side navigation requests that were not captured fall back to full page loads.
+
 ## সীমা · Limits
 
 - লগইনের পেছনের পেজ, সার্ভারের কাজ (ফর্ম পাঠানো, সার্চ, পেমেন্ট), অন্য সাইটের এম্বেড (YouTube, Google Maps, captcha) অফলাইনে চলে না।

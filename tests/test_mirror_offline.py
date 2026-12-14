@@ -4,6 +4,7 @@ import functools
 import http.server
 import io
 import pathlib
+import subprocess
 import threading
 import zipfile
 
@@ -115,6 +116,7 @@ def test_homepage_downloads_pixel_identical_offline_copy(servers, tmp_path):
         page = browser.new_page(accept_downloads=True)
         page.goto(f'http://127.0.0.1:{APP}/index.html')  # static server: no /api/proxy, so direct (CORS) mode
         page.fill('#url', f'http://127.0.0.1:{SITE}/')
+        page.check('input[value=site]')  # this fixture is Next-style, so Auto would choose the exact build
         with page.expect_download(timeout=60000) as d:
             page.click('#go')
         target = tmp_path / 'site.zip'
@@ -125,6 +127,39 @@ def test_homepage_downloads_pixel_identical_offline_copy(servers, tmp_path):
         folder = tmp_path / 'site'
         zipfile.ZipFile(target).extractall(folder)
         assert_offline_identical(browser, folder)
+        browser.close()
+
+
+def test_auto_mode_saves_next_sites_as_exact_build_that_replays_like_the_live_site(servers, tmp_path):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(accept_downloads=True)
+        page.goto(f'http://127.0.0.1:{APP}/index.html')
+        page.fill('#url', f'http://127.0.0.1:{SITE}/')  # default mode is Auto
+        with page.expect_download(timeout=60000) as d:
+            page.click('#go')
+        target = tmp_path / 'exact.zip'
+        d.value.save_as(target)
+        page.wait_for_selector('#again:not([hidden])')
+        assert 'Exact Next.js build' in page.inner_text('#statusTitle')
+        folder = tmp_path / 'exact'
+        zipfile.ZipFile(target).extractall(folder)
+        names = {p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()}
+        assert {'serve.mjs', 'manifest.json', 'site/index.html', 'site/about/index.html', 'EXPORT_REPORT.json'} <= names
+        assert 'index.html' not in names  # exact mode never writes a rewritten root page
+        assert (folder / 'site' / 'index.html').read_bytes() == (FIXTURE / 'site' / 'index.html').read_bytes()
+        proc = subprocess.Popen(['node', 'serve.mjs'], cwd=folder, env={**__import__('os').environ, 'PORT': '0'}, stdout=subprocess.PIPE, text=True)
+        try:
+            base = proc.stdout.readline().strip()
+            assert base.startswith('http://127.0.0.1:')
+            online, online_state, _, _ = screenshot(browser, f'http://127.0.0.1:{SITE}/', False)
+            replay, replay_state, _, errors = screenshot(browser, base, False)
+        finally:
+            proc.terminate()
+        assert errors == []
+        assert replay_state == online_state
+        a, b = Image.open(io.BytesIO(online)).convert('RGB'), Image.open(io.BytesIO(replay)).convert('RGB')
+        assert a.size == b.size and ImageChops.difference(a, b).getbbox() is None, 'exact replay differs from the live page'
         browser.close()
 
 
