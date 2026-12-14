@@ -42,3 +42,36 @@ test('built page ships the glass theme, UI motion script and exact Next.js engin
   assert.match(html, /value="exact"/);
   assert.match(html, /id="report"/, 'scan report section is still on the page');
 });
+
+// Cloudflare's dashboard build runs `npm run build` then `npx wrangler deploy` from the repo root, so the
+// root needs its own Worker config. It must say the same thing as cloudflare/site-save/wrangler.jsonc.
+function jsonc(text) {
+  let s = '', inStr = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], n = text[i + 1];
+    if (inStr) { s += c; if (c === '\\') s += text[++i]; else if (c === '"') inStr = false; continue; }
+    if (c === '"') { inStr = true; s += c; continue; }
+    if (c === '/' && n === '/') { while (i < text.length && text[i] !== '\n') i++; s += '\n'; continue; }
+    s += c;
+  }
+  return JSON.parse(s.replace(/,(\s*[}\]])/g, '$1'));
+}
+
+test('root wrangler.jsonc deploys the same Worker as cloudflare/site-save', () => {
+  const rootCfg = jsonc(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'));
+  const siteCfg = jsonc(readFileSync(join(root, 'cloudflare/site-save/wrangler.jsonc'), 'utf8'));
+  for (const key of ['name', 'compatibility_date', 'workers_dev', 'preview_urls', 'routes', 'ratelimits', 'vars', 'observability']) {
+    assert.deepEqual(rootCfg[key], siteCfg[key], key + ' differs between the two configs');
+  }
+  assert.equal(rootCfg.main, 'cloudflare/site-save/src/worker.js');
+  assert.equal(rootCfg.assets.directory, './cloudflare/site-save/public');
+  assert.equal(rootCfg.assets.not_found_handling, siteCfg.assets.not_found_handling);
+});
+
+test('root npm run build also builds the Worker page, and the site-save folder has its own build script', () => {
+  const rootPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  assert.match(rootPkg.scripts.build, /build:site-save/);
+  assert.equal(rootPkg.scripts['build:site-save'], 'node cloudflare/site-save/build.mjs');
+  const sitePkg = JSON.parse(readFileSync(join(root, 'cloudflare/site-save/package.json'), 'utf8'));
+  assert.equal(sitePkg.scripts.build, 'node build.mjs');
+});

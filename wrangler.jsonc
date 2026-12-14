@@ -1,0 +1,26 @@
+// Same Worker as cloudflare/site-save/wrangler.jsonc (a test keeps them identical), with paths from the repo root so
+// the Cloudflare dashboard build (`npm run build`, then `npx wrangler deploy`) works from the root.
+{
+  "name": "site-save",
+  "main": "cloudflare/site-save/src/worker.js",
+  "compatibility_date": "2026-12-01",
+
+  // Only the custom domain serves this Worker: no *.workers.dev address, no preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "save.pincodeit.com", "custom_domain": true }],
+
+  // Static files are served without running the Worker (0 invocations on page load);
+  // only paths with no matching file (the /api/* routes) reach src/worker.js.
+  "assets": { "directory": "./cloudflare/site-save/public", "not_found_handling": "none" },
+
+  // Per-IP limit for /api/proxy and /api/session: enough for one full crawl at 6 parallel requests.
+  "ratelimits": [{ "name": "PROXY_LIMIT", "namespace_id": "7301", "simple": { "limit": 1500, "period": 60 } }],
+
+  // TURNSTILE_SITE_KEY is public: put the widget's site key here (and rebuild) to turn the human check on.
+  // Secrets, set by the owner with wrangler (never committed): TURNSTILE_SECRET_KEY, SESSION_HMAC_SECRET.
+  // The session is enforced only when the site key and both secrets are set.
+  "vars": { "ENV": "production", "TURNSTILE_SITE_KEY": "" },
+
+  "observability": { "enabled": true }
+}

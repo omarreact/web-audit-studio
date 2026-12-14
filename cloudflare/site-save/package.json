@@ -1,5 +1,8 @@
 {
   "private": true,
   "type": "module",
-  "description": "save.pincodeit.com Worker (static downloader + same-origin proxy)"
+  "description": "save.pincodeit.com Worker (static downloader + same-origin proxy)",
+  "scripts": {
+    "build": "node build.mjs"
+  }
 }

@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build:css && npm run build:pages && npm run build:extension",
+    "build": "npm run build:css && npm run build:pages && npm run build:extension && npm run build:site-save",
     "build:css": "tailwindcss -c tailwind.config.cjs -i assets/tailwind.src.css -o assets/tailwind.css --minify",
     "build:pages": "node tools/build-tool-pages.cjs && node tools/build-single-file.cjs",
     "check": "node tools/check-build.cjs",
@@ -16,7 +16,8 @@
     "test:siteforge": "node siteforge/test-compile.mjs",
     "test:all": "npm run lint && npm run check && npm test && npm run test:siteforge",
     "build:extension": "node tools/build-extension.cjs",
-    "parity": "python tools/parity_check.py"
+    "parity": "python tools/parity_check.py",
+    "build:site-save": "node cloudflare/site-save/build.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0",
