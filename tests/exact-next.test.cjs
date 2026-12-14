@@ -120,3 +120,80 @@ test('progress reports phases with counts', async () => {
   assert.ok(seen.some(p => p.phase === 'pages') && seen.some(p => p.phase === 'assets') && seen.some(p => p.phase === 'packing'));
   assert.ok(seen.every(p => typeof p.pages === 'number' && typeof p.bytes === 'number'));
 });
+
+// ---------- Task 3: replay server ----------
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http');
+const { spawn } = require('node:child_process');
+
+function rawGet(base, rawPath) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(base);
+    http.get({ host: u.hostname, port: u.port, path: rawPath }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'] || '', body: Buffer.concat(chunks) }));
+    }).on('error', reject);
+  });
+}
+
+async function withServer(result, fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exact-next-'));
+  for (const f of result.files) {
+    const target = path.join(dir, f.path);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, f.data);
+  }
+  const child = spawn(process.execPath, ['serve.mjs'], { cwd: dir, env: Object.assign({}, process.env, { PORT: '0' }) });
+  try {
+    const base = await new Promise((resolve, reject) => {
+      let out = '';
+      child.stdout.on('data', d => { out += d; const m = /(http:\/\/127\.0\.0\.1:\d+\/)/.exec(out); if (m) resolve(m[1]); });
+      child.on('error', reject);
+      child.on('exit', code => reject(new Error('serve.mjs exited ' + code + ' ' + out)));
+      setTimeout(() => reject(new Error('serve.mjs did not start')), 5000);
+    });
+    return await fn(base);
+  } finally { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('result includes the replay server and launchers', async () => {
+  const files = byPath(await ExactNext.create({ fetch: fx.transportFor(fx.makeSite()) }).run('https://fixture.example/'));
+  for (const p of ['serve.mjs', 'open-exact.bat', 'open-exact.command', 'open-exact.sh']) assert.ok(files.has(p), p);
+  assert.match(String(files.get('open-exact.sh')), /node serve\.mjs/);
+});
+
+test('served bytes equal captured bytes, with and without trailing slash', async () => {
+  const site = fx.makeSite();
+  const result = await ExactNext.create({ fetch: fx.transportFor(site) }).run('https://fixture.example/');
+  await withServer(result, async base => {
+    const home = await rawGet(base, '/');
+    assert.equal(home.status, 200);
+    assert.match(home.type, /^text\/html/);
+    assert.ok(same(home.body, site.get('https://fixture.example/').bytes));
+    assert.equal((await rawGet(base, '/about')).status, 200);
+    assert.equal((await rawGet(base, '/about/')).status, 200);
+    const font = await rawGet(base, '/_next/static/media/f.woff2');
+    assert.ok(same(font.body, fx.WOFF2));
+    const image = await rawGet(base, '/_next/image?url=%2Flogo.png&w=64&q=75');
+    assert.equal(image.status, 200);
+    assert.ok(same(image.body, fx.WEBP));
+  });
+});
+
+test('a different query never returns another file, and unknown paths are 404', async () => {
+  const result = await ExactNext.create({ fetch: fx.transportFor(fx.makeSite()) }).run('https://fixture.example/');
+  await withServer(result, async base => {
+    assert.equal((await rawGet(base, '/_next/image?url=%2Fother.png&w=64&q=75')).status, 404);
+    assert.equal((await rawGet(base, '/nope')).status, 404);
+  });
+});
+
+test('the server cannot be pointed outside site/', async () => {
+  const result = await ExactNext.create({ fetch: fx.transportFor(fx.makeSite()) }).run('https://fixture.example/');
+  await withServer(result, async base => {
+    for (const p of ['/%2e%2e/manifest.json', '/..%2fmanifest.json', '/../manifest.json', '/%2e%2e%2f%2e%2e%2fserve.mjs', '/manifest.json', '/serve.mjs']) {
+      const r = await rawGet(base, p);
+      assert.equal(r.status, 404, p);
+    }
+  });
+});

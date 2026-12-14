@@ -103,6 +103,50 @@
     return { pageLinks, assetUrls };
   }
 
+  // serve.mjs: replays manifest.json from site/ on 127.0.0.1. Query URLs match only exactly; nothing outside site/ is served.
+  function serverSource() {
+    return [
+      "import http from 'node:http';",
+      "import fs from 'node:fs';",
+      "import path from 'node:path';",
+      "import { fileURLToPath } from 'node:url';",
+      "",
+      "const here = path.dirname(fileURLToPath(import.meta.url));",
+      "const siteRoot = path.join(here, 'site');",
+      "const entries = JSON.parse(fs.readFileSync(path.join(here, 'manifest.json'), 'utf8')).entries;",
+      "",
+      "function reply(req, res, status, type, body) {",
+      "  res.writeHead(status, { 'content-type': type, 'content-length': body.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });",
+      "  res.end(req.method === 'HEAD' ? undefined : body);",
+      "}",
+      "",
+      "const server = http.createServer((req, res) => {",
+      "  if (req.method !== 'GET' && req.method !== 'HEAD') return reply(req, res, 405, 'text/plain', Buffer.from('Method not allowed'));",
+      "  let key;",
+      "  try { const u = new URL(req.url, 'http://127.0.0.1'); key = u.pathname + u.search; } catch (e) { return reply(req, res, 400, 'text/plain', Buffer.from('Bad request')); }",
+      "  const entry = Object.prototype.hasOwnProperty.call(entries, key) ? entries[key] : null;",
+      "  const file = entry ? path.resolve(siteRoot, entry.file) : '';",
+      "  if (!entry || !file.startsWith(siteRoot + path.sep)) return reply(req, res, 404, 'text/plain', Buffer.from('Not found'));",
+      "  fs.readFile(file, (err, data) => {",
+      "    if (err) return reply(req, res, 404, 'text/plain', Buffer.from('Not found'));",
+      "    reply(req, res, entry.status || 200, entry.type || 'application/octet-stream', data);",
+      "  });",
+      "});",
+      "",
+      "const port = process.env.PORT !== undefined ? Number(process.env.PORT) : 8642;",
+      "server.listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + server.address().port + '/'));",
+      ""
+    ].join('\n');
+  }
+  function launchers() {
+    const sh = cmd => '#!/bin/sh\ncd "$(dirname "$0")"\n(sleep 1; ' + cmd + ' http://127.0.0.1:8642/ >/dev/null 2>&1) &\nnode serve.mjs\n';
+    return [
+      { path: 'open-exact.bat', data: '@echo off\r\ncd /d "%~dp0"\r\nstart "" http://127.0.0.1:8642/\r\nnode serve.mjs\r\n' },
+      { path: 'open-exact.command', data: sh('open') },
+      { path: 'open-exact.sh', data: sh('xdg-open') }
+    ];
+  }
+
   function create(userOptions) {
     const opt = Object.assign({}, DEFAULTS, userOptions || {});
     if (typeof opt.fetch !== 'function') throw new Error('ExactNext needs a fetch transport');
@@ -278,11 +322,13 @@
         'Run it with Node.js 18+ (open-exact.bat / .command / .sh, or: node serve.mjs), then open http://127.0.0.1:8642/',
         'Files hosted on other websites still need the internet. Server code and secrets are never part of a website download.',
         'Only download websites you have the right to copy.', ''].join('\n') });
+      files.push({ path: 'serve.mjs', data: serverSource() });
+      for (const f of launchers()) files.push(f);
       return { files, report };
     }
 
     return { run, options: opt };
   }
 
-  return { VERSION, isNextHtml, manifestKey, fileFor, create, _internals: { mediaType, fnv, segments, scanHtml } };
+  return { VERSION, isNextHtml, manifestKey, fileFor, create, serverSource, _internals: { mediaType, fnv, segments, scanHtml } };
 });
