@@ -48,3 +48,75 @@ test('manifestKey is pathname plus search without the hash', () => {
   assert.equal(ExactNext.manifestKey('https://x.com/a/b?c=1#h'), '/a/b?c=1');
   assert.equal(ExactNext.manifestKey('https://x.com'), '/');
 });
+
+// ---------- Task 2: crawl engine ----------
+globalThis.SiteMirror = require('../assets/mirror-core.js');
+const fx = require('./fixtures/exact-next/site.cjs');
+const byPath = result => new Map(result.files.map(f => [f.path, f.data]));
+const same = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
+
+test('run saves pages, chunks, css, fonts and discovered lazy chunks', async () => {
+  const result = await ExactNext.create({ fetch: fx.transportFor(fx.makeSite()) }).run('https://fixture.example/');
+  const files = byPath(result);
+  for (const p of ['site/index.html', 'site/about/index.html', 'site/_next/static/chunks/main.js', 'site/_next/static/chunks/lazy.js',
+    'site/_next/static/css/app.css', 'site/_next/static/media/f.woff2', 'manifest.json', 'EXPORT_REPORT.json']) {
+    assert.ok(files.has(p), 'missing ' + p);
+  }
+});
+
+test('saved bytes are identical to the original responses, html and binaries alike', async () => {
+  const site = fx.makeSite();
+  const files = byPath(await ExactNext.create({ fetch: fx.transportFor(site) }).run('https://fixture.example/'));
+  assert.ok(same(files.get('site/index.html'), site.get('https://fixture.example/').bytes));
+  assert.ok(same(files.get('site/_next/static/media/f.woff2'), fx.WOFF2));
+  assert.match(Buffer.from(files.get('site/index.html')).toString(), /integrity="sha256-abc" crossorigin="anonymous"/);
+  assert.match(Buffer.from(files.get('site/index.html')).toString(), /href="\/_next\/static\/css\/app\.css"/);
+});
+
+test('manifest maps path+query keys, trailing-slash aliases and _q files', async () => {
+  const files = byPath(await ExactNext.create({ fetch: fx.transportFor(fx.makeSite()) }).run('https://fixture.example/'));
+  const manifest = JSON.parse(Buffer.from(files.get('manifest.json')).toString());
+  assert.equal(manifest.version, 1);
+  assert.equal(manifest.origin, 'https://fixture.example');
+  for (const k of ['/', '/about', '/about/']) assert.ok(manifest.entries[k], k);
+  assert.equal(manifest.entries['/about'].file, manifest.entries['/about/'].file);
+  const image = manifest.entries['/_next/image?url=%2Flogo.png&w=64&q=75'];
+  assert.ok(image && image.file.startsWith('_q/'));
+  assert.ok(files.has('site/' + image.file));
+  assert.equal(image.type, 'image/webp');
+});
+
+test('third-party hosts are reported but never fetched', async () => {
+  const log = [];
+  const result = await ExactNext.create({ fetch: fx.transportFor(fx.makeSite(), log) }).run('https://fixture.example/');
+  assert.ok(!log.some(u => u.includes('cdn.other.com')));
+  assert.ok(result.report.externalAssets.includes('https://cdn.other.com/x.js'));
+});
+
+test('a non-Next.js address is rejected with a clear error', async () => {
+  await assert.rejects(ExactNext.create({ fetch: fx.transportFor(fx.makePlainSite()) }).run('https://fixture.example/'),
+    { message: 'This address is not a Next.js site.' });
+});
+
+test('an aborted run rejects with AbortError', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(ExactNext.create({ fetch: fx.transportFor(fx.makeSite()) }).run('https://fixture.example/', { signal: controller.signal }),
+    { name: 'AbortError' });
+});
+
+test('a missing asset is listed in report.failed and the run still finishes; pages-router data probes stay quiet', async () => {
+  const result = await ExactNext.create({ fetch: fx.transportFor(fx.makeSite()) }).run('https://fixture.example/');
+  const failed = result.report.failed.map(f => f.url);
+  assert.ok(failed.includes('https://fixture.example/_next/static/chunks/missing.js'));
+  assert.ok(!failed.some(u => u.includes('/_next/data/')));
+  assert.equal(result.report.mode, 'exact-next');
+  assert.equal(result.report.totals.pages, 2);
+});
+
+test('progress reports phases with counts', async () => {
+  const seen = [];
+  await ExactNext.create({ fetch: fx.transportFor(fx.makeSite()) }).run('https://fixture.example/', { onProgress: p => seen.push(p) });
+  assert.ok(seen.some(p => p.phase === 'pages') && seen.some(p => p.phase === 'assets') && seen.some(p => p.phase === 'packing'));
+  assert.ok(seen.every(p => typeof p.pages === 'number' && typeof p.bytes === 'number'));
+});

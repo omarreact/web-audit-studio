@@ -72,5 +72,217 @@
     return file;
   }
 
-  return { VERSION, isNextHtml, manifestKey, fileFor, _internals: { mediaType, fnv, segments } };
+  // ---------- crawl engine ----------
+  const DEFAULTS = { maxPages: 500, maxBytes: 500 * 1024 * 1024, concurrency: 6, includeSources: false };
+  const SKIP_SCHEME = /^(?:data:|blob:|javascript:|mailto:|tel:|sms:|about:|#)/i;
+  const ASSET_EXT = /\.(?:css|m?js|json|png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|ttf|otf|eot|mp4|webm|mov|mp3|wav|ogg|pdf|txt|xml|webmanifest|lottie|riv|glb|gltf|wasm|zip|csv|map)$/i;
+  const SKIPPED_LINK_RELS = /\b(?:canonical|alternate|prev|next|author|dns-prefetch|preconnect)\b/i;
+
+  function mirrorHelpers() {
+    const m = root.SiteMirror;
+    if (!m || !m._internals) throw new Error('ExactNext needs mirror-core.js loaded first.');
+    return m._internals;
+  }
+  function abortError() { const e = new Error('Download cancelled'); e.name = 'AbortError'; return e; }
+  function isAbort(e) { return e && e.name === 'AbortError'; }
+  function utf8(bytes) { return new TextDecoder('utf-8').decode(bytes); }
+  function unescapeAttr(v) { return String(v).replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#x27;|&#39;/gi, "'").trim(); }
+  function bareHost(host) { return String(host).toLowerCase().replace(/^www\./, ''); }
+
+  // URLs referenced by tags (a-links separated from everything else) plus script/payload text.
+  function scanHtml(html) {
+    const pageLinks = [], assetUrls = [];
+    for (const tag of html.matchAll(/<([a-z][\w-]*)\b([^>]*)>/gi)) {
+      const name = tag[1].toLowerCase(), attrs = {};
+      for (const a of tag[2].matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1].toLowerCase()] = unescapeAttr(a[2] != null ? a[2] : a[3]);
+      if (name === 'a') { if (attrs.href) pageLinks.push(attrs.href); continue; }
+      if (name === 'link' && SKIPPED_LINK_RELS.test(attrs.rel || '')) continue;
+      for (const k of ['href', 'src', 'poster', 'data-src']) if (attrs[k]) assetUrls.push(attrs[k]);
+      for (const k of ['srcset', 'imagesrcset']) if (attrs[k]) for (const part of attrs[k].split(',')) assetUrls.push(part.trim().split(/\s+/)[0]);
+    }
+    return { pageLinks, assetUrls };
+  }
+
+  function create(userOptions) {
+    const opt = Object.assign({}, DEFAULTS, userOptions || {});
+    if (typeof opt.fetch !== 'function') throw new Error('ExactNext needs a fetch transport');
+
+    async function run(startUrl, runOptions) {
+      runOptions = runOptions || {};
+      const signal = runOptions.signal || null;
+      const progress = runOptions.onProgress || (() => {});
+      const helpers = mirrorHelpers();
+      const used = new Set(), entries = {}, files = [], seen = new Set(), failed = [], external = new Set(), warnings = [];
+      const pages = [], assetQueue = [], pageQueue = [], dataQueue = [];
+      let bytes = 0, origin = '', siteHost = '', assetCount = 0, truncated = false, buildId = '';
+
+      const check = () => { if (signal && signal.aborted) throw abortError(); };
+      const emit = (phase, current) => { try { progress({ phase, current: current || '', pages: pages.length, assets: assetCount, failed: failed.length, bytes, maxPages: opt.maxPages }); } catch (e) { /* ignore */ } };
+      const sameSite = u => u.origin === origin || bareHost(u.host) === siteHost;
+      async function get(url, kind) {
+        check();
+        const res = await opt.fetch(url, { kind, signal });
+        check();
+        if (!res || !(res.bytes instanceof Uint8Array)) throw new Error('Transport returned no data');
+        return res;
+      }
+      function resolve(raw, base) {
+        const v = String(raw || '').trim();
+        if (!v || SKIP_SCHEME.test(v)) return null;
+        try {
+          const u = new URL(v, base);
+          if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+          u.hash = '';
+          return u;
+        } catch (e) { return null; }
+      }
+      function store(url, res, isPage) {
+        if (bytes + res.bytes.length > opt.maxBytes) {
+          if (!truncated) warnings.push('The size limit was reached; remaining files were not downloaded.');
+          truncated = true;
+          return false;
+        }
+        const type = res.type || '';
+        const file = fileFor(url, isPage ? 'text/html' : type, used);
+        const entry = { file, type, status: res.status };
+        const key = manifestKey(url);
+        entries[key] = entry;
+        const u = new URL(url);
+        if (isPage && !u.search && u.pathname !== '/') {
+          entries[u.pathname.endsWith('/') ? u.pathname.slice(0, -1) : u.pathname + '/'] = entry;
+        }
+        files.push({ path: 'site/' + file, data: res.bytes });
+        bytes += res.bytes.length;
+        return true;
+      }
+      function offerAsset(raw, base) {
+        const u = resolve(raw, base);
+        if (!u) return;
+        if (!sameSite(u)) { external.add(u.href); return; }
+        if (!seen.has(u.href)) { seen.add(u.href); assetQueue.push(u.href); }
+      }
+      function offerPage(raw, base) {
+        const u = resolve(raw, base);
+        if (!u || !sameSite(u)) return;
+        if (ASSET_EXT.test(u.pathname)) { offerAsset(raw, base); return; }
+        if (!seen.has(u.href)) { seen.add(u.href); pageQueue.push(u.href); }
+      }
+      function discoverHtml(html, base) {
+        const found = scanHtml(html);
+        found.pageLinks.forEach(l => offerPage(l, base));
+        found.assetUrls.forEach(l => offerAsset(l, base));
+        helpers.absUrlsInText(html).forEach(l => offerAsset(l, base));
+        helpers.rootRelUrlsInText(html).forEach(l => offerAsset(l, base));
+      }
+      function discoverText(text, kind, base) {
+        if (kind === 'css') helpers.cssRefs(text).forEach(l => offerAsset(l, base));
+        helpers.absUrlsInText(text).forEach(l => offerAsset(l, base));
+        if (kind === 'js') helpers.rootRelUrlsInText(text).forEach(l => offerAsset(l, base));
+      }
+      const textKind = (url, type) => {
+        const t = mediaType(type), path = new URL(url).pathname;
+        if (t === 'text/css' || /\.css$/i.test(path)) return 'css';
+        if (/javascript/.test(t) || /\.m?js$/i.test(path)) return 'js';
+        return '';
+      };
+
+      const startKey = (() => { const u = resolve(startUrl); if (!u) throw new Error('Enter a full http(s) website address.'); return u.href; })();
+      const first = await get(startKey, 'page');
+      if (first.status >= 400) throw new Error('The website answered HTTP ' + first.status + '.');
+      const firstHtml = utf8(first.bytes);
+      if (!isNextHtml(firstHtml)) throw new Error('This address is not a Next.js site.');
+      const final = new URL(first.url || startKey);
+      origin = final.origin;
+      siteHost = bareHost(final.host);
+      seen.add(startKey);
+      emit('pages', startKey);
+
+      // Pages: start page, sitemap entries, then links found on saved pages.
+      const sitemap = await get(origin + '/sitemap.xml', 'data').catch(e => { if (isAbort(e)) throw e; return null; });
+      const startPage = { url: startKey, res: first, html: firstHtml };
+      const handlePage = (url, res, html) => {
+        if (!store(url, res, true)) return;
+        pages.push(url);
+        const id = /"buildId"\s*:\s*"([^"]+)"/.exec(html);
+        if (id && !buildId) buildId = id[1];
+        discoverHtml(html, res.url || url);
+        emit('pages', url);
+      };
+      handlePage(startPage.url, startPage.res, startPage.html);
+      if (sitemap && sitemap.status === 200 && !/html/.test(mediaType(sitemap.type))) {
+        for (const m of utf8(sitemap.bytes).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) offerPage(m[1].replace(/&amp;/g, '&'), origin);
+      }
+      while (pageQueue.length && pages.length < opt.maxPages && !truncated) {
+        const batch = pageQueue.splice(0, Math.min(opt.concurrency, opt.maxPages - pages.length));
+        const got = await Promise.all(batch.map(async url => {
+          try { return { url, res: await get(url, 'page') }; } catch (e) { if (isAbort(e)) throw e; failed.push({ url, reason: String(e && e.message || e).slice(0, 200) }); return null; }
+        }));
+        for (const g of got) {
+          if (!g) continue;
+          if (g.res.status >= 400) { failed.push({ url: g.url, reason: 'HTTP ' + g.res.status }); continue; }
+          const type = mediaType(g.res.type);
+          if (type && !/html/.test(type)) { assetQueue.push(g.url); continue; }
+          handlePage(g.url, g.res, utf8(g.res.bytes));
+        }
+      }
+      if (pageQueue.length) warnings.push(pageQueue.length + ' page(s) were not downloaded because the page limit was reached.');
+
+      // Pages-router JSON for client-side navigation (quiet: absent for app-router sites).
+      if (buildId) {
+        for (const url of pages) {
+          const route = new URL(url).pathname.replace(/^\/+|\/+$/g, '') || 'index';
+          dataQueue.push(origin + '/_next/data/' + buildId + '/' + route + '.json');
+        }
+      }
+
+      // Assets: everything discovered, including files found inside saved css/js.
+      emit('assets', '');
+      const work = async url => {
+        let res;
+        try { res = await get(url, 'asset'); } catch (e) { if (isAbort(e)) throw e; failed.push({ url, reason: String(e && e.message || e).slice(0, 200) }); return; }
+        if (res.status >= 400) { failed.push({ url, reason: 'HTTP ' + res.status }); return; }
+        if (!store(url, res, false)) return;
+        assetCount++;
+        const kind = textKind(url, res.type);
+        if (kind) discoverText(utf8(res.bytes), kind, res.url || url);
+        emit('assets', url);
+      };
+      const workQuiet = async url => {
+        let res;
+        try { res = await get(url, 'data'); } catch (e) { if (isAbort(e)) throw e; return; }
+        if (res.status >= 400 || !store(url, res, false)) return;
+        assetCount++;
+      };
+      const drain = async (queue, fn) => {
+        const runners = Array.from({ length: Math.max(1, opt.concurrency) }, async () => {
+          while (queue.length && !truncated) { check(); await fn(queue.shift()); }
+        });
+        await Promise.all(runners);
+      };
+      await drain(assetQueue, work);
+      await drain(dataQueue, workQuiet);
+
+      emit('packing', '');
+      const report = {
+        tool: 'Web Audit Studio ExactNext', version: VERSION, mode: 'exact-next', source: startKey, createdAt: new Date().toISOString(),
+        totals: { pages: pages.length, assets: assetCount, bytes, failed: failed.length },
+        externalAssets: [...external].slice(0, 500), failed: failed.slice(0, 2000), warnings
+      };
+      if (external.size) report.warnings.push(external.size + ' file(s) come from other websites and still load from the internet.');
+      if (failed.length) report.warnings.push(failed.length + ' file(s) could not be downloaded.');
+      files.push({ path: 'manifest.json', data: JSON.stringify({ version: 1, origin, entries }, null, 2) });
+      files.push({ path: 'EXPORT_REPORT.json', data: JSON.stringify(report, null, 2) });
+      files.push({ path: 'README-EXACT.txt', data: [
+        'Exact Next.js copy of ' + startKey, '',
+        'The files under site/ are the original responses, byte for byte. Nothing was rewritten.',
+        'Run it with Node.js 18+ (open-exact.bat / .command / .sh, or: node serve.mjs), then open http://127.0.0.1:8642/',
+        'Files hosted on other websites still need the internet. Server code and secrets are never part of a website download.',
+        'Only download websites you have the right to copy.', ''].join('\n') });
+      return { files, report };
+    }
+
+    return { run, options: opt };
+  }
+
+  return { VERSION, isNextHtml, manifestKey, fileFor, create, _internals: { mediaType, fnv, segments, scanHtml } };
 });
