@@ -1,0 +1,48 @@
+const { chromium } = require('playwright');
+const { PNG } = (() => { try { return require('pngjs'); } catch (e) { return {}; } })();
+(async () => {
+  const b = await chromium.launch();
+  const errs = [];
+  const res = {};
+  for (const [name, base] of [['html', 'http://127.0.0.1:8095'], ['wp', 'http://127.0.0.1:8085']]) {
+    const r = res[name] = {};
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errs.push(name + ': ' + e.message));
+    await p.goto(base + '/', { waitUntil: 'networkidle' });
+    await p.waitForTimeout(1500);
+    await p.hover('button[aria-controls="kg-solutions-menu"]'); await p.waitForTimeout(400);
+    r.solutions = await p.evaluate(() => document.getElementById('kg-solutions-menu').className.includes('visible ') + ' ' + document.querySelector('button[aria-controls="kg-solutions-menu"]').getAttribute('aria-expanded'));
+    await p.screenshot({ path: `ki_${name}_menu.png` });
+    await p.mouse.move(700, 600); await p.waitForTimeout(500);
+    r.solutionsClosed = await p.evaluate(() => document.querySelector('button[aria-controls="kg-solutions-menu"]').getAttribute('aria-expanded'));
+    await p.waitForTimeout(6000);
+    r.heroAfter7s = await p.evaluate(() => document.querySelector('[data-hero-banner]').dataset.activeSlide);
+    await p.click('[data-hero-indicators] button:nth-child(3)'); await p.waitForTimeout(600);
+    r.heroClick3 = await p.evaluate(() => document.querySelector('[data-hero-banner]').dataset.activeSlide + ' ' + [...document.querySelectorAll('[data-hero-indicators] button')].map(x => x.getAttribute('aria-selected')).join(','));
+    const tab = p.locator('[data-journey-tab]').nth(2);
+    await tab.scrollIntoViewIfNeeded(); await tab.click(); await p.waitForTimeout(500);
+    r.journey = await p.evaluate(() => [...document.querySelectorAll('[data-journey-panel]')].map(x => x.getAttribute('aria-hidden')).join(','));
+    await tab.screenshot({ path: `ki_${name}_tab.png` });
+    await p.goto(base + '/sitemap/', { waitUntil: 'networkidle' });
+    await p.fill('[data-sm-filter]', 'mt5'); await p.waitForTimeout(300);
+    r.filter = await p.evaluate(() => document.querySelector('[data-sm-status]').textContent + ' visibleLinks=' + [...document.querySelectorAll('[data-sitemap] li')].filter(li => li.offsetParent).length);
+    await p.fill('[data-sm-filter]', 'zzzz'); await p.waitForTimeout(300);
+    r.empty = await p.evaluate(() => !document.querySelector('[data-sm-empty]').hidden);
+    await p.goto(base + '/about/', { waitUntil: 'networkidle' });
+    await p.evaluate(() => window.scrollTo(0, 2000)); await p.waitForTimeout(800);
+    r.toc = await p.evaluate(() => { const a = document.querySelector('.toc-links a.active'); return a ? a.textContent.trim().slice(0, 30) : null; });
+    r.top = await p.evaluate(() => document.querySelector('[data-scroll-top]').className.includes(' visible '));
+    const m = await (await b.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+    m.on('pageerror', e => errs.push(name + ' m: ' + e.message));
+    await m.goto(base + '/about/', { waitUntil: 'networkidle' });
+    await m.click('.kg-global-menu'); await m.waitForTimeout(400);
+    await m.click('button[aria-controls="kg-guides-menu"]'); await m.waitForTimeout(400);
+    r.mobile = await m.evaluate(() => document.querySelector('.kg-global-menu').getAttribute('aria-expanded') + ' ' + document.querySelector('.kg-global-menu').getAttribute('aria-label') + ' guides=' + document.querySelector('button[aria-controls="kg-guides-menu"]').getAttribute('aria-expanded'));
+    await m.screenshot({ path: `ki_${name}_mobile.png` });
+    await m.keyboard.press('Escape'); await m.waitForTimeout(300);
+    r.escape = await m.evaluate(() => document.querySelector('.kg-global-menu').getAttribute('aria-expanded'));
+  }
+  console.log(JSON.stringify(res, null, 1), errs);
+  await b.close();
+})();
