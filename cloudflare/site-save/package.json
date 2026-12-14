@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "save.pincodeit.com Worker (static downloader + same-origin proxy)"
+}

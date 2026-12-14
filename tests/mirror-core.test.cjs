@@ -72,3 +72,55 @@ test('proxy transport joins parts when a file is larger than one response', asyn
     await assert.rejects(proxyTransport('api/proxy', size)('https://x.com/a.png', {}), /larger than the server download limit/);
   } finally { delete global.fetch; }
 });
+
+const okResponse = (h, bytes) => {
+  const headers = { 'x-upstream-status': '200', 'x-upstream-type': 'text/css', 'x-final-url': 'https://x.com/a.css', ...h };
+  return { ok: true, status: 200, headers: { get: n => headers[n.toLowerCase()] ?? null }, arrayBuffer: async () => (bytes || new Uint8Array([97])).buffer };
+};
+const errResponse = (status, h) => ({ ok: false, status, headers: { get: n => (h || {})[n.toLowerCase()] ?? null }, json: async () => ({ detail: 'HTTP ' + status }) });
+
+test('proxy transport returns upstream meta', async () => {
+  const { proxyTransport } = require('../assets/mirror-core.js');
+  try {
+    global.fetch = async () => okResponse({ 'x-upstream-meta': '{"server":"cloudflare","redirects":["https://x.com/"]}' });
+    const r = await proxyTransport('api/proxy', 1000)('https://x.com/a.css', {});
+    assert.deepEqual(r.meta, { server: 'cloudflare', redirects: ['https://x.com/'] });
+    global.fetch = async () => okResponse({ 'x-upstream-meta': 'not-json' });
+    assert.equal((await proxyTransport('api/proxy', 1000)('https://x.com/a.css', {})).meta, null);
+    global.fetch = async () => okResponse({});
+    assert.equal((await proxyTransport('api/proxy', 1000)('https://x.com/a.css', {})).meta, null);
+  } finally { delete global.fetch; }
+});
+
+test('proxy transport retries once after 429', async () => {
+  const { proxyTransport } = require('../assets/mirror-core.js');
+  let calls = 0;
+  try {
+    global.fetch = async () => (++calls === 1 ? errResponse(429, { 'retry-after': '0' }) : okResponse({}));
+    const r = await proxyTransport('api/proxy', 1000)('https://x.com/a.css', {});
+    assert.equal(r.ok, true);
+    assert.equal(calls, 2);
+    calls = 0;
+    global.fetch = async () => { calls++; return errResponse(429, { 'retry-after': '0' }); };
+    await assert.rejects(proxyTransport('api/proxy', 1000)('https://x.com/a.css', {}), e => e.status === 429);
+    assert.equal(calls, 2);
+  } finally { delete global.fetch; }
+});
+
+test('proxy transport refreshes the session once after 401', async () => {
+  const { proxyTransport } = require('../assets/mirror-core.js');
+  let calls = 0, refreshed = 0;
+  try {
+    global.fetch = async () => (++calls === 1 ? errResponse(401) : okResponse({}));
+    const r = await proxyTransport('api/proxy', 1000, 0, { onUnauthorized: async () => { refreshed++; } })('https://x.com/a.css', {});
+    assert.equal(r.ok, true);
+    assert.deepEqual([calls, refreshed], [2, 1]);
+    calls = 0; refreshed = 0;
+    global.fetch = async () => { calls++; return errResponse(401); };
+    await assert.rejects(proxyTransport('api/proxy', 1000, 0, { onUnauthorized: async () => { refreshed++; } })('https://x.com/a.css', {}), e => e.status === 401);
+    assert.deepEqual([calls, refreshed], [2, 1]);
+    calls = 0;
+    await assert.rejects(proxyTransport('api/proxy', 1000)('https://x.com/a.css', {}), e => e.status === 401);
+    assert.equal(calls, 1);
+  } finally { delete global.fetch; }
+});

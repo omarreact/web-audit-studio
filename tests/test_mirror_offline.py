@@ -119,6 +119,7 @@ def test_homepage_downloads_pixel_identical_offline_copy(servers, tmp_path):
         page.check('input[value=site]')  # this fixture is Next-style, so Auto would choose the exact build
         with page.expect_download(timeout=60000) as d:
             page.click('#go')
+            page.click('#download')  # the scan step stops at the report until you choose to download
         target = tmp_path / 'site.zip'
         d.value.save_as(target)
         assert d.value.suggested_filename == '127.0.0.1.zip'
@@ -172,6 +173,7 @@ def test_single_page_mode(servers, tmp_path):
         page.check('input[value=page]')
         with page.expect_download(timeout=60000) as d:
             page.click('#go')
+            page.click('#download')  # the scan step stops at the report until you choose to download
         names = zipfile.ZipFile(io.BytesIO(pathlib.Path(d.value.path()).read_bytes())).namelist()
         assert [n for n in names if n.endswith('.html')] == ['index.html']
         browser.close()

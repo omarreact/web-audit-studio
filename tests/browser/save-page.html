@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Downloader page: scan, report, download</title></head>
+<body>
+<pre id="result">running…</pre>
+<iframe id="page" src="../../index.html" style="width:420px;height:900px;border:1px solid #888"></iframe>
+<script>
+(async function () {
+  const results = [];
+  const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function until(fn, what, ms) {
+    const end = Date.now() + (ms || 4000);
+    while (Date.now() < end) { try { if (fn()) return; } catch (e) {} await sleep(25); }
+    throw new Error('timed out waiting for ' + what);
+  }
+  async function check(name, fn) {
+    try { await fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, detail: String(e && e.message || e) }); }
+  }
+
+  const frame = document.getElementById('page');
+  await until(() => frame.contentWindow.SiteMirror && frame.contentDocument.readyState === 'complete', 'the page to load', 10000);
+  const win = frame.contentWindow, doc = frame.contentDocument, $ = id => doc.getElementById(id);
+  const visible = el => !!el && !el.hidden && el.getClientRects().length > 0;
+
+  // Stubs: a fake mirror run, captured blobs and suppressed download clicks.
+  const blobs = [], downloads = [];
+  win.URL.createObjectURL = b => { blobs.push(b); return 'blob:test/' + blobs.length; };
+  win.URL.revokeObjectURL = () => {};
+  win.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
+  const parse = html => new win.DOMParser().parseFromString(html, 'text/html');
+  const home = '<!doctype html><html><head><title>Fexiva Home</title><meta name="generator" content="Webflow">' +
+    '<meta name="description" content="Agency"><link rel="canonical" href="https://fixture.test/"></head>' +
+    '<body data-wf-page="1"><script src="https://cdn.jsdelivr.net/npm/gsap/dist/gsap.min.js"><\/script><form></form></body></html>';
+  const about = '<!doctype html><html><head><title>About us</title><meta name="generator" content="Webflow"></head><body data-wf-page="2"></body></html>';
+  win.SiteMirror.create = opts => ({
+    run: async (url, ro) => {
+      ro.onProgress && ro.onProgress({ phase: 'pages', pages: 1, assets: 0, bytes: 10, failed: 0, current: url });
+      await ro.onScanned({
+        root: url,
+        pages: [
+          { url, finalUrl: url, title: 'Fexiva Home', status: 200, depth: 0, doc: parse(home),
+            meta: { server: 'cloudflare', 'cf-cache-status': 'HIT', 'content-security-policy': "default-src 'self'", redirects: ['https://fixture.test'] } },
+          { url: url + 'about', finalUrl: url + 'about', title: 'About us', status: 200, depth: 1, doc: parse(about), meta: { server: 'cloudflare' } }
+        ],
+        skipped: ['https://fixture.test/p/501'], failed: [], bytes: 2048, assetsQueued: 3, moduleScripts: 1, forms: 1, iframes: [],
+        robots: { status: 200 }, sitemap: { files: 1, urls: 2 }
+      });
+      ro.onProgress && ro.onProgress({ phase: 'assets', pages: 2, assets: 1, bytes: 4096, failed: 0, current: url + 'a.css' });
+      return { files: [{ path: 'index.html', data: home.replace('</title>', '</title><link rel="stylesheet" href="css/a.css">') }, { path: 'about.html', data: about }, { path: 'css/a.css', data: 'body{}' }],
+        report: { source: url, totals: { pages: 2, assets: 1, failed: 0 }, warnings: [] } };
+    }
+  });
+  win.SiteMirror.toZip = async () => new win.Blob(['zip'], { type: 'application/zip' });
+
+  await check('report appears before download', async () => {
+    assert(/স্ক্যান করুন · Scan/.test($('go').textContent), 'go text: ' + $('go').textContent);
+    $('url').value = 'https://fixture.test/';
+    $('go').click();
+    await until(() => visible($('report')), '#report');
+    assert(blobs.length === 0, 'blob created before download: ' + blobs.length);
+    assert(/Webflow/.test($('reportPlatform').textContent), 'platform: ' + $('reportPlatform').textContent);
+    assert(/GSAP/.test($('reportLibraries').textContent), 'libraries: ' + $('reportLibraries').textContent);
+    assert(/jsDelivr/.test($('reportHosting').textContent) && /Cloudflare/.test($('reportHosting').textContent), 'hosting: ' + $('reportHosting').textContent);
+    assert($('reportPages').querySelectorAll('li').length === 2, 'page items: ' + $('reportPages').querySelectorAll('li').length);
+    assert(/About us/.test($('reportPages').textContent), 'page titles missing');
+    const notes = $('reportNotes').textContent;
+    assert(/1/.test(notes) && /form|ফর্ম/i.test(notes) && /module/i.test(notes) && /501|বাদ|skipped/i.test(notes), 'notes: ' + notes);
+    assert(/Fexiva Home/.test($('reportHead').textContent), 'head: ' + $('reportHead').textContent);
+    assert(/200/.test($('reportCrawl').textContent) && /2/.test($('reportCrawl').textContent), 'crawl: ' + $('reportCrawl').textContent);
+    assert(/cf-cache-status/i.test($('reportResponse').textContent) && /HIT/.test($('reportResponse').textContent), 'response: ' + $('reportResponse').textContent);
+    assert(/default-src/.test($('reportResponse').textContent), 'csp missing');
+    assert(visible($('download')) && /পুরো সাইট ডাউনলোড · Download the whole site/.test($('download').textContent), 'download button');
+    assert($('go').disabled, '#go should stay disabled while the report waits');
+  });
+
+  await check('download continues the run', async () => {
+    $('download').click();
+    await until(() => blobs.length === 1 && !$('go').disabled, 'one zip blob');
+    await sleep(50);
+    assert(blobs.length === 1, 'blobs: ' + blobs.length);
+    assert(downloads.length === 1 && /\.zip$/.test(downloads[0]), 'downloads: ' + downloads.join());
+    assert(/Saved/.test($('statusTitle').textContent), 'status: ' + $('statusTitle').textContent);
+    assert(visible($('weights')) && /CSS/.test($('weights').textContent) && /HTML/.test($('weights').textContent), 'weights: ' + $('weights').textContent);
+  });
+
+  await check('wordpress theme from the same result', async () => {
+    assert(visible($('wpTheme')), '#wpTheme hidden');
+    assert(/^[a-z][a-z0-9-]*$/.test($('wpSlug').value), 'default slug: ' + $('wpSlug').value);
+    assert($('wpVersion').value === '1.0.0', 'default version: ' + $('wpVersion').value);
+    $('wpSlug').value = 'Bad Slug';
+    $('wpAuthor').value = '';
+    $('wpBuild').click();
+    await sleep(100);
+    assert(blobs.length === 1, 'zip built with bad fields');
+    assert(doc.querySelector('[data-error-for="slug"]').textContent.length > 0, 'no slug error');
+    assert(doc.querySelector('[data-error-for="author"]').textContent.length > 0, 'no author error');
+    $('wpSlug').value = 'fexiva';
+    $('wpAuthor').value = 'PINCODE IT';
+    $('wpBuild').click();
+    await until(() => blobs.length === 2, 'theme zip');
+    assert(downloads[downloads.length - 1] === 'fexiva.zip', 'name: ' + downloads[downloads.length - 1]);
+    assert(doc.querySelector('[data-error-for="slug"]').textContent === '', 'slug error kept');
+    const zip = await win.JSZip.loadAsync(blobs[1]);
+    for (const f of ['fexiva/style.css', 'fexiva/functions.php', 'fexiva/header.php', 'fexiva/index.php', 'fexiva/footer.php', 'fexiva/assets/css/a.css'])
+      assert(zip.file(f), 'missing ' + f);
+    assert(/Author: PINCODE IT/.test(await zip.file('fexiva/style.css').async('string')), 'style.css header');
+  });
+
+  await check('cancel on the report', async () => {
+    const before = blobs.length;
+    $('go').click();
+    await until(() => visible($('report')) && visible($('download')), '#report again');
+    assert(!visible($('weights')), 'old weights still shown');
+    assert(!visible($('wpTheme')), 'old theme panel still shown');
+    $('cancel').click();
+    await until(() => !$('error').hidden, 'cancel message');
+    assert(/বাতিল করা হয়েছে · Cancelled/.test($('error').textContent), 'error: ' + $('error').textContent);
+    assert(blobs.length === before, 'blob created after cancel: ' + blobs.length);
+    assert(!$('go').disabled, '#go still disabled');
+    assert(!visible($('download')), 'download button still offered');
+  });
+
+  window.__results = results;
+  const passed = results.filter(r => r.ok).length;
+  document.getElementById('result').textContent = (passed === results.length ? 'PASS ' : 'FAIL ') + passed + '/' + results.length +
+    '\n' + results.filter(r => !r.ok).map(r => r.name + ': ' + r.detail).join('\n');
+})();
+</script>
+</body>
+</html>

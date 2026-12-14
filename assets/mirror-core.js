@@ -370,7 +370,7 @@
         if (state.pages.size >= opt.maxPages) { state.skipped.push({ url: k, reason: 'page limit' }); return; }
         const html = decodeText(res.bytes, res.type);
         const doc = new DOMParser().parseFromString(html, 'text/html');
-        const page = { url: k, finalUrl: finalKey, status: res.status, doc, depth, file: null, title: (doc.title || '').trim().slice(0, 200), base: finalKey };
+        const page = { url: k, finalUrl: finalKey, status: res.status, doc, depth, file: null, title: (doc.title || '').trim().slice(0, 200), base: finalKey, meta: res.meta || null };
         const baseEl = doc.querySelector('base[href]');
         if (baseEl) page.base = key(baseEl.getAttribute('href'), finalKey) || finalKey;
         state.pages.set(finalKey, page);
@@ -716,6 +716,7 @@
       if (!opt.singlePage) {
         try {
           const robots = await get(new URL('/robots.txt', rootUrl).href, 'data');
+          scanInfo.robots.status = robots.status;
           if (robots.status === 200 && !/html/.test(mediaType(robots.type))) {
             const text = utf8(robots.bytes);
             if (opt.respectRobots) robotsAllowed = robotsRules(text);
@@ -729,12 +730,24 @@
       for (const extra of sitemapPages) if (state.pages.size < opt.maxPages && !state.pages.has(extra)) await crawlPages(extra);
       if (!state.pages.size) throw new Error('No HTML page could be downloaded from this address.');
       for (const page of state.pages.values()) discoverInPage(page);
+      if (runOptions.onScanned) {
+        emit('scanned', '');
+        await runOptions.onScanned({
+          root: rootUrl,
+          pages: [...state.pages.values()].map(p => ({ url: p.url, finalUrl: p.finalUrl, title: p.title, status: p.status, depth: p.depth, doc: p.doc, meta: p.meta })),
+          skipped: state.skipped.slice(), failed: [...state.failed.values()], bytes: state.bytes, assetsQueued: assetQueue.length,
+          moduleScripts: state.moduleScripts, forms: state.forms, iframes: [...state.iframes],
+          robots: { status: scanInfo.robots.status }, sitemap: { files: scanInfo.sitemap.files, urls: scanInfo.sitemap.urls }
+        });
+        check();
+      }
       await runPool(() => assetQueue.shift(), fetchAsset);
       emit('packing', '');
       return finalize();
     }
     const sitemapPages = [];
     const sitemapSeen = new Set();
+    const scanInfo = { robots: { status: null }, sitemap: { files: 0, urls: 0 } };
     async function readSitemap(url, depth) {
       const k = key(url);
       if (!k || sitemapSeen.has(k) || sitemapSeen.size > 25 || depth > 2) return;
@@ -747,6 +760,8 @@
         if (!/<(?:urlset|sitemapindex)/i.test(text)) return;
         const locs = [...text.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map(m => m[1].replace(/&amp;/g, '&'));
         if (/<sitemapindex/i.test(text)) { for (const l of locs) await readSitemap(l, depth + 1); return; }
+        scanInfo.sitemap.files++;
+        scanInfo.sitemap.urls += locs.length;
         for (const l of locs) {
           const lk = key(l);
           if (lk && isPageCandidate(lk) && sitemapPages.length < opt.maxPages * 2) sitemapPages.push(lk);
@@ -774,15 +789,32 @@
   }
   // Same-origin proxy on the Web Audit Studio server (/api/proxy) for sites without CORS.
   // limit: per-response size; totalLimit: largest file fetched in parts when it exceeds the per-response size.
-  function proxyTransport(endpoint, limit, totalLimit) {
-    const call = (url, ctx, part) => fetch(endpoint + (endpoint.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(url) + (part != null ? '&part=' + part : ''),
+  // options.onUnauthorized: called once when the proxy answers 401 (expired session); the request is then retried.
+  function proxyTransport(endpoint, limit, totalLimit, options) {
+    const onUnauthorized = options && options.onUnauthorized;
+    const request = (url, ctx, part) => fetch(endpoint + (endpoint.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(url) + (part != null ? '&part=' + part : ''),
       { credentials: 'same-origin', signal: ctx && ctx.signal, headers: { 'x-mirror-kind': (ctx && ctx.kind) || 'asset' } });
+    const wait = (seconds, signal) => new Promise((resolve, reject) => {
+      if (signal && signal.aborted) { reject(abortError()); return; }
+      const t = setTimeout(resolve, seconds * 1000);
+      if (signal) signal.addEventListener('abort', () => { clearTimeout(t); reject(abortError()); }, { once: true });
+    });
+    const call = async (url, ctx, part) => {
+      let r = await request(url, ctx, part);
+      if (r.status === 401 && onUnauthorized) { await onUnauthorized(); r = await request(url, ctx, part); }
+      if (r.status === 429) {
+        await wait(Math.min(+(r.headers.get('retry-after') || 2) || 0, 10), ctx && ctx.signal);
+        r = await request(url, ctx, part);
+      }
+      return r;
+    };
     const failure = async r => {
       let detail = 'proxy HTTP ' + r.status;
       try { const j = await r.json(); if (j && typeof j.detail === 'string') detail = j.detail; } catch (e) {}
       const err = new Error(detail); err.status = r.status; return err;
     };
-    const meta = (r, url) => ({ ok: true, status: +(r.headers.get('x-upstream-status') || 200), url: r.headers.get('x-final-url') || url, type: r.headers.get('x-upstream-type') || '' });
+    const upstreamMeta = r => { try { const m = JSON.parse(r.headers.get('x-upstream-meta') || 'null'); return m && typeof m === 'object' ? m : null; } catch (e) { return null; } };
+    const meta = (r, url) => ({ ok: true, status: +(r.headers.get('x-upstream-status') || 200), url: r.headers.get('x-final-url') || url, type: r.headers.get('x-upstream-type') || '', meta: upstreamMeta(r) });
     return async (url, ctx) => {
       const r = await call(url, ctx);
       if (r.ok) return Object.assign(meta(r, url), { bytes: await readBody(r, limit) });
