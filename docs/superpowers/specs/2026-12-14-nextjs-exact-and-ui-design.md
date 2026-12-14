@@ -34,8 +34,8 @@ Then it goes live.
 - Tailwind is precompiled; `assets/save.css` is hand-written and stays so.
 
 ## Approaches
-1. Extend `mirror-core.js` with a `mode: 'exact'` branch that skips rewriting (chosen). Reuses crawl, proxy, size limits, report.
-2. Separate new engine for Next.js only. Cleaner but duplicates fetch/limit logic.
+1. Extend `mirror-core.js` with a `mode: 'exact'` branch that skips rewriting. Rejected after reading the code: crawl, discovery and rewriting are interleaved in `run()`, and `mirror-core.js` is copied into the Chrome extension (`check-build` fails if stale).
+2. New small module `assets/exact-next.js` that reuses the existing transport and `SiteMirror._internals` helpers, and returns the same `{files, report}` shape so `SiteMirror.toZip` works (chosen, revised 2026-12-14 after reading the code).
 3. Server-side headless capture. Heavy, breaks the Vercel limits.
 Owner chose (a), built output untouched, over (b) source-map-only project; (b) kept as optional extra.
 
