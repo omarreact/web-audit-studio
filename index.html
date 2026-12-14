@@ -6,17 +6,27 @@
   <title>Website Downloader — সাইট সেভ</title>
   <meta name="description" content="পুরো ওয়েবসাইট — সব পেজ, CSS, JS, ছবি, ফন্ট — একটা জিপে। আনজিপ করে index.html খুললেই ইন্টারনেট ছাড়া হুবহু দেখা যাবে।">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/save.css">
+  <link rel="stylesheet" href="assets/save-glass.css">
 </head>
 <body>
-  <main class="wrap">
-    <header class="top">
-      <p class="mark">Website Downloader · সাইট সেভ</p>
-      <button type="button" id="theme" class="icon" aria-label="থিম বদলান">◐</button>
+  <div class="glow" aria-hidden="true"></div>
+  <nav class="dock" aria-label="Main">
+    <a class="brand" href="#top">Website Downloader · সাইট সেভ</a>
+    <div class="dock-items">
+      <a class="dock-item" href="#form">ডাউনলোড</a>
+      <a class="dock-item" href="#extension">এক্সটেনশন</a>
+      <a class="dock-item" href="#steps">কীভাবে কাজ করে</a>
+      <a class="dock-item" href="tools.html">সব টুলস</a>
+    </div>
+    <button type="button" id="theme" class="icon" aria-label="থিম বদলান">◐</button>
+  </nav>
+  <main class="wrap" id="top">
+    <div class="hero">
+    <header class="title">
+      <h1>পুরো ওয়েবসাইট অফলাইনে সেভ করুন</h1>
+      <p class="lead">লিংক দিন। সব পেজ, CSS, JavaScript, ছবি, ফন্ট আর অ্যানিমেশন এক জিপে আসবে। Next.js সাইট এলে মূল বিল্ড ফাইল হুবহু অপরিবর্তিত থাকবে।</p>
     </header>
-    <h1>পুরো ওয়েবসাইট অফলাইনে সেভ করুন</h1>
-    <p class="lead">লিংক দিন। সব পেজ, CSS, JavaScript, ছবি, ফন্ট আর অ্যানিমেশন এক জিপে আসবে। আনজিপ করে <strong>index.html</strong> খুললেই ইন্টারনেট ছাড়া হুবহু একই দেখাবে।</p>
-
+    <section class="panel" aria-label="Downloader">
     <form id="form" novalidate>
       <label for="url">ওয়েবসাইটের লিংক · Website URL</label>
       <input id="url" type="url" inputmode="url" placeholder="https://example.com" autocomplete="url" spellcheck="false" required>
@@ -53,15 +63,17 @@
     </section>
 
     <p id="transportNote" class="note"></p>
+    </section>
+    </div>
 
-    <section class="card ext">
+    <section class="card ext" id="extension">
       <p class="card-title">Chrome এক্সটেনশন · Chrome extension</p>
       <p class="muted">যে কোনো সাইট, কোনো সার্ভার সীমা ছাড়াই। সাইড প্যানেল থেকে এক ক্লিকে চলমান ট্যাবের পুরো সাইট সেভ করুন।</p>
       <button type="button" id="getExtension" class="quiet">এক্সটেনশন জিপ নিন · Get the extension</button>
       <ol class="muted small"><li>জিপ আনজিপ করুন।</li><li>chrome://extensions → Developer mode চালু → Load unpacked → ফোল্ডারটি দিন।</li><li>যে সাইট রাখতে চান সেখানে গিয়ে আইকনে ক্লিক করুন।</li></ol>
     </section>
 
-    <ol class="steps">
+    <ol class="steps" id="steps">
       <li><span>১</span><div><b>লিংক দিন</b><p>যে সাইট রাখতে চান, তার ঠিকানা বসান।</p></div></li>
       <li><span>২</span><div><b>ডাউনলোড করুন</b><p>সব পেজ আর ফাইল নামে; জিপ Downloads ফোল্ডারে যায়।</p></div></li>
       <li><span>৩</span><div><b>index.html খুলুন</b><p>ইন্টারনেট ছাড়াই সব পেজ, ছবি, ফন্ট, অ্যানিমেশন চলবে।</p></div></li>
@@ -72,6 +84,7 @@
   <script src="vendor/jszip.min.js"></script>
   <script src="assets/mirror-core.js"></script>
   <script src="assets/exact-next.js"></script>
+  <script src="assets/save-ui.js"></script>
   <script src="assets/save.js"></script>
 </body>
 </html>

@@ -8,13 +8,13 @@
   let busy = false, controller = null, lastBlob = null, lastName = 'website.zip';
   let transport = null, transportLimit = 0, shimSource = null;
 
+  // Dark glass is the default; the toggle switches to the light variant (class "light").
   try {
-    if (localStorage.getItem('site-save-theme-v2') === 'dark') document.documentElement.classList.add('dark');
+    if (localStorage.getItem('site-save-theme-v3') === 'light') document.documentElement.classList.add('light');
   } catch (e) {}
   $('theme').addEventListener('click', () => {
-    const dark = document.documentElement.classList.toggle('dark');
-    document.documentElement.classList.toggle('light', !dark);
-    try { localStorage.setItem('site-save-theme-v2', dark ? 'dark' : 'light'); } catch (e) {}
+    const light = document.documentElement.classList.toggle('light');
+    try { localStorage.setItem('site-save-theme-v3', light ? 'light' : 'dark'); } catch (e) {}
   });
 
   // Prefer the same-origin server proxy (Vercel/Docker); fall back to direct CORS fetches (GitHub Pages).
