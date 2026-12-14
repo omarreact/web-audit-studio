@@ -223,3 +223,13 @@ test('without includeSources no source map is requested and sources/ is absent',
   assert.ok(!log.some(u => u.endsWith('.map')));
   assert.ok(!result.files.some(f => f.path.startsWith('sources/')));
 });
+
+// ---------- Task 5: mode routing ----------
+test('pickMode sends Next.js pages to exact only when the user left it on auto', () => {
+  const next = '<script src="/_next/static/chunks/a.js"></script>', plain = '<html><body>hello</body></html>';
+  assert.equal(ExactNext.pickMode('auto', next), 'exact');
+  assert.equal(ExactNext.pickMode('auto', plain), 'site');
+  assert.equal(ExactNext.pickMode('page', next), 'page');
+  assert.equal(ExactNext.pickMode('site', next), 'site');
+  assert.equal(ExactNext.pickMode('exact', plain), 'exact');
+});

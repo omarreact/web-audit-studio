@@ -72,15 +72,16 @@
     show('শুরু হচ্ছে · Starting', url, null);
     try {
       await Promise.all([ready, shimReady]);
-      const single = form.elements.mode.value === 'page';
-      const mirror = SiteMirror.create({
-        fetch: transport, shimSource: shimSource || '', singlePage: single,
-        maxPages: single ? 1 : Math.max(1, +$('maxPages').value || 500),
-        maxBytes: Math.max(10, +$('maxMb').value || 500) * 1024 * 1024,
-        maxAssetBytes: transportLimit || 100 * 1024 * 1024,
-        includeSubdomains: $('subdomains').checked, respectRobots: $('robots').checked
-      });
-      const result = await mirror.run(url, { signal: controller.signal, onProgress: p => {
+      const mode = await chooseMode(url);
+      const single = mode === 'page';
+      const common = { fetch: transport, maxPages: single ? 1 : Math.max(1, +$('maxPages').value || 500), maxBytes: Math.max(10, +$('maxMb').value || 500) * 1024 * 1024 };
+      const engine = mode === 'exact'
+        ? ExactNext.create(Object.assign({ includeSources: $('sources').checked }, common))
+        : SiteMirror.create(Object.assign({
+          shimSource: shimSource || '', singlePage: single, maxAssetBytes: transportLimit || 100 * 1024 * 1024,
+          includeSubdomains: $('subdomains').checked, respectRobots: $('robots').checked
+        }, common));
+      const result = await engine.run(url, { signal: controller.signal, onProgress: p => {
         const counts = p.pages + ' পেজ · ' + p.assets + ' ফাইল · ' + fmt(p.bytes) + (p.failed ? ' · ' + p.failed + ' ব্যর্থ' : '');
         if (p.phase === 'pages') show('পেজ খোঁজা হচ্ছে · Finding pages', counts, null);
         else if (p.phase === 'assets') show('ফাইল নামানো হচ্ছে · Downloading files', counts, null);
@@ -91,7 +92,7 @@
       const blob = await SiteMirror.toZip(JSZip, result, pct => show('জিপ তৈরি হচ্ছে · Building ZIP', Math.round(pct) + '%', pct));
       lastBlob = blob; lastName = SiteMirror.zipName(result.report.source);
       const t = result.report.totals;
-      show('সেভ হয়েছে · Saved', t.pages + ' পেজ · ' + t.assets + ' ফাইল · ' + fmt(blob.size) + (t.failed ? ' · ' + t.failed + ' ফাইল আনা যায়নি' : ''), 100);
+      show((mode === 'exact' ? 'সেভ হয়েছে · Saved (Exact Next.js build)' : 'সেভ হয়েছে · Saved'), t.pages + ' পেজ · ' + t.assets + ' ফাইল · ' + fmt(blob.size) + (t.failed ? ' · ' + t.failed + ' ফাইল আনা যায়নি' : ''), 100);
       if (result.report.warnings.length) {
         for (const w of result.report.warnings) { const li = document.createElement('li'); li.textContent = w; notes.appendChild(li); }
         notes.hidden = false;
@@ -104,6 +105,19 @@
       else fail((e && e.message ? e.message : 'সেভ করা যায়নি') + (/failed to fetch|networkerror|load failed/i.test(String(e && e.message)) ? ' — সাইটটি ব্রাউজার থেকে আনা যায়নি; Chrome এক্সটেনশন ব্যবহার করুন।' : ''));
     } finally {
       busy = false; go.disabled = false; cancel.hidden = true; controller = null; current.textContent = '';
+    }
+  }
+
+  // 'auto' looks at the first page: Next.js gets the exact build, everything else the offline HTML copy.
+  async function chooseMode(url) {
+    const selected = form.elements.mode.value;
+    if (selected !== 'auto') return selected;
+    try {
+      const first = await transport(url, { kind: 'page', signal: controller.signal });
+      return ExactNext.pickMode('auto', new TextDecoder('utf-8').decode(first.bytes));
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+      return 'site';
     }
   }
 

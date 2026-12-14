@@ -29,6 +29,12 @@
 
   function isNextHtml(html) { return NEXT_MARKERS.test(String(html || '')); }
 
+  // 'auto' picks the exact build for Next.js pages and Offline HTML for everything else; explicit choices pass through.
+  function pickMode(selected, firstPageHtml) {
+    if (selected === 'auto') return isNextHtml(firstPageHtml) ? 'exact' : 'site';
+    return selected;
+  }
+
   function manifestKey(url) {
     const u = new URL(url);
     return u.pathname + u.search;
@@ -362,5 +368,5 @@
     return { run, options: opt };
   }
 
-  return { VERSION, isNextHtml, manifestKey, fileFor, create, serverSource, extractSources, _internals: { mediaType, fnv, segments, scanHtml } };
+  return { VERSION, isNextHtml, pickMode, manifestKey, fileFor, create, serverSource, extractSources, _internals: { mediaType, fnv, segments, scanHtml } };
 });

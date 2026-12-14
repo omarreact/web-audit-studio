@@ -22,7 +22,9 @@
       <input id="url" type="url" inputmode="url" placeholder="https://example.com" autocomplete="url" spellcheck="false" required>
       <fieldset class="modes">
         <legend class="sr">Mode</legend>
-        <label class="mode"><input type="radio" name="mode" value="site" checked> <span><b>পুরো সাইট</b><small>Whole website: follows every link on the same site</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="auto" checked> <span><b>অটো</b><small>Auto: exact build for Next.js, offline HTML for the rest</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="exact"> <span><b>Exact Next.js build</b><small>Original built files, untouched; runs like the live site</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="site"> <span><b>পুরো সাইট (HTML)</b><small>Whole website as offline HTML: follows every link on the same site</small></span></label>
         <label class="mode"><input type="radio" name="mode" value="page"> <span><b>শুধু এই পেজ</b><small>This page only, with everything it needs</small></span></label>
       </fieldset>
       <details class="advanced">
@@ -30,6 +32,7 @@
         <label class="row">সর্বোচ্চ পেজ · Max pages <input id="maxPages" type="number" min="1" max="5000" value="500"></label>
         <label class="row">সর্বোচ্চ সাইজ (MB) · Max size <input id="maxMb" type="number" min="10" max="4000" value="500"></label>
         <label class="check"><input id="subdomains" type="checkbox"> সাবডোমেইনও (blog., docs.) · Include subdomains</label>
+        <label class="check"><input id="sources" type="checkbox"> সোর্স ম্যাপ থাকলে সোর্স উদ্ধার · Recover sources from source maps (Exact mode)</label>
         <label class="check"><input id="robots" type="checkbox"> robots.txt মেনে চলুন · Respect robots.txt</label>
       </details>
       <button type="submit" id="go" class="primary">ডাউনলোড করুন · Download</button>
@@ -68,6 +71,7 @@
   </main>
   <script src="vendor/jszip.min.js"></script>
   <script src="assets/mirror-core.js"></script>
+  <script src="assets/exact-next.js"></script>
   <script src="assets/save.js"></script>
 </body>
 </html>
