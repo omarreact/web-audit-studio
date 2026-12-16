@@ -10,7 +10,7 @@
   "preview_urls": false,
   "routes": [{ "pattern": "save.pincodeit.com", "custom_domain": true }],
 
-  // Static files are served without running the Worker (0 invocations on page load);
+  // All static pages and application assets are served without running the Worker (0 page-load invocations);
   // only paths with no matching file (the /api/* routes) reach src/worker.js.
   "assets": { "directory": "./cloudflare/site-save/public", "not_found_handling": "none" },
 

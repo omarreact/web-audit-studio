@@ -26,6 +26,8 @@ test('page CSP lets the Cloudflare Web Analytics beacon load and report', () => 
   assert.ok(csp['script-src'].includes('https://static.cloudflareinsights.com'), 'script-src: ' + csp['script-src'].join(' '));
   assert.ok(csp['connect-src'].includes('https://cloudflareinsights.com'), 'connect-src: ' + csp['connect-src'].join(' '));
   assert.ok(csp['script-src'].includes('https://challenges.cloudflare.com'), 'Turnstile must stay allowed');
+  assert.ok(csp['script-src'].includes('https://cdnjs.cloudflare.com'), 'Monaco editor CDN must be allowed');
+  assert.ok(csp['worker-src'].includes('blob:'), 'Monaco workers must be allowed');
   assert.ok(!csp['script-src'].includes("'unsafe-inline'"), 'no inline scripts');
   assert.deepEqual(csp['frame-ancestors'], ["'none'"]);
 });
@@ -74,4 +76,38 @@ test('root npm run build also builds the Worker page, and the site-save folder h
   assert.equal(rootPkg.scripts['build:site-save'], 'node cloudflare/site-save/build.mjs');
   const sitePkg = JSON.parse(readFileSync(join(root, 'cloudflare/site-save/package.json'), 'utf8'));
   assert.equal(sitePkg.scripts.build, 'node build.mjs');
+});
+
+
+test('Cloudflare build publishes the complete English tool suite on the custom domain', () => {
+  execFileSync(process.execPath, [join(root, 'cloudflare/site-save/build.mjs')], { cwd: root, stdio: 'pipe' });
+  const pub = join(root, 'cloudflare/site-save/public');
+  const pages = [
+    'index.html', 'tools.html', 'api-intelligence.html', 'studio.html',
+    'website-audit.html', 'ai-analysis.html', 'website-editor.html',
+    'html-converter.html', 'wordpress-converter.html', 'nextjs-converter.html',
+    'website-export.html'
+  ];
+  for (const page of pages) {
+    assert.ok(require('node:fs').existsSync(join(pub, page)), page + ' missing from the production site');
+  }
+  for (const asset of [
+    'assets/app.js', 'assets/app.css', 'assets/tool-pages.css',
+    'assets/api-intelligence.js', 'assets/api-intelligence-ui.js',
+    'assets/save.js', 'vendor/jszip.min.js'
+  ]) assert.ok(require('node:fs').existsSync(join(pub, asset)), asset + ' missing from the production site');
+
+  const index = readFileSync(join(pub, 'index.html'), 'utf8');
+  const tools = readFileSync(join(pub, 'tools.html'), 'utf8');
+  const workspace = readFileSync(join(pub, 'studio.html'), 'utf8');
+  const sitemap = readFileSync(join(pub, 'sitemap.xml'), 'utf8');
+  const robots = readFileSync(join(pub, 'robots.txt'), 'utf8');
+  assert.match(index, /<html lang="en">/);
+  assert.doesNotMatch(index, /[\\u0980-\\u09FF]/, 'downloader UI must be English');
+  assert.doesNotMatch(index, /omarreact\\.github\\.io\\/web-audit-studio/, 'tool links must remain on the custom domain');
+  assert.match(tools, /href="website-audit.html"/);
+  assert.match(tools, /href="nextjs-converter.html"/);
+  assert.match(workspace, /href="tools.html"/);
+  assert.match(sitemap, /https:\\/\\/save\\.pincodeit\\.com\\/tools\\.html/);
+  assert.match(robots, /Sitemap: https:\\/\\/save\\.pincodeit\\.com\\/sitemap\\.xml/);
 });

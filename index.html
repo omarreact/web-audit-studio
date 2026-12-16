@@ -1,52 +1,52 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Website Downloader — সাইট সেভ</title>
-  <meta name="description" content="পুরো ওয়েবসাইট — সব পেজ, CSS, JS, ছবি, ফন্ট — একটা জিপে। আনজিপ করে index.html খুললেই ইন্টারনেট ছাড়া হুবহু দেখা যাবে।">
+  <title>Website Downloader | Web Audit Studio</title>
+  <meta name="description" content="Download an authorized website as an offline ZIP. Save its pages, CSS, JavaScript, images, fonts and supported media for local browsing.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/save-glass.css">
 </head>
 <body>
   <div class="glow" aria-hidden="true"></div>
   <nav class="dock" aria-label="Main">
-    <a class="brand" href="#top">Website Downloader · সাইট সেভ</a>
+    <a class="brand" href="#top">Web Audit Studio</a>
     <div class="dock-items">
-      <a class="dock-item" href="#form">ডাউনলোড</a>
-      <a class="dock-item" href="#extension">এক্সটেনশন</a>
-      <a class="dock-item" href="#steps">কীভাবে কাজ করে</a>
-      <a class="dock-item" href="tools.html">সব টুলস</a>
+      <a class="dock-item" href="#form">Download</a>
+      <a class="dock-item" href="#extension">Chrome extension</a>
+      <a class="dock-item" href="#steps">How it works</a>
+      <a class="dock-item" href="tools.html">All tools</a>
     </div>
-    <button type="button" id="theme" class="icon" aria-label="থিম বদলান">◐</button>
+    <button type="button" id="theme" class="icon" aria-label="Toggle theme">◐</button>
   </nav>
   <main class="wrap" id="top">
     <div class="hero">
     <header class="title">
-      <h1>পুরো ওয়েবসাইট অফলাইনে সেভ করুন</h1>
-      <p class="lead">লিংক দিন। আগে পুরো সাইট স্ক্যান করে দেখাবে সেটা কী দিয়ে বানানো, তারপর সব পেজ, CSS, JavaScript, ছবি, ফন্ট আর অ্যানিমেশন এক জিপে আসবে। Next.js সাইট এলে মূল বিল্ড ফাইল হুবহু অপরিবর্তিত থাকবে।</p>
+      <h1>Save a website for offline use</h1>
+      <p class="lead">Enter a URL to scan the site and identify its public platform and technologies. Then download its pages, stylesheets, scripts, images, fonts and supported media in one ZIP. For Next.js sites, Exact mode preserves the original public build files.</p>
     </header>
     <section class="panel" aria-label="Downloader">
     <form id="form" novalidate>
-      <label for="url">ওয়েবসাইটের লিংক · Website URL</label>
+      <label for="url">Website URL</label>
       <input id="url" type="url" inputmode="url" placeholder="https://example.com" autocomplete="url" spellcheck="false" required>
       <fieldset class="modes">
         <legend class="sr">Mode</legend>
-        <label class="mode"><input type="radio" name="mode" value="auto" checked> <span><b>অটো</b><small>Auto: exact build for Next.js, offline HTML for the rest</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="auto" checked> <span><b>Auto</b><small>Auto: exact build for Next.js, offline HTML for the rest</small></span></label>
         <label class="mode"><input type="radio" name="mode" value="exact"> <span><b>Exact Next.js build</b><small>Original built files, untouched; runs like the live site</small></span></label>
-        <label class="mode"><input type="radio" name="mode" value="site"> <span><b>পুরো সাইট (HTML)</b><small>Whole website as offline HTML: follows every link on the same site</small></span></label>
-        <label class="mode"><input type="radio" name="mode" value="page"> <span><b>শুধু এই পেজ</b><small>This page only, with everything it needs</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="site"> <span><b>Whole website (offline HTML)</b><small>Whole website as offline HTML: follows every link on the same site</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="page"> <span><b>This page only</b><small>This page only, with everything it needs</small></span></label>
       </fieldset>
       <details class="advanced">
-        <summary>আরও অপশন · Options</summary>
-        <label class="row">সর্বোচ্চ পেজ · Max pages <input id="maxPages" type="number" min="1" max="5000" value="500"></label>
-        <label class="row">সর্বোচ্চ সাইজ (MB) · Max size <input id="maxMb" type="number" min="10" max="4000" value="500"></label>
-        <label class="check"><input id="subdomains" type="checkbox"> সাবডোমেইনও (blog., docs.) · Include subdomains</label>
-        <label class="check"><input id="sources" type="checkbox"> সোর্স ম্যাপ থাকলে সোর্স উদ্ধার · Recover sources from source maps (Exact mode)</label>
-        <label class="check"><input id="robots" type="checkbox"> robots.txt মেনে চলুন · Respect robots.txt</label>
+        <summary>Advanced options</summary>
+        <label class="row">Max pages <input id="maxPages" type="number" min="1" max="5000" value="500"></label>
+        <label class="row">Maximum size (MB) <input id="maxMb" type="number" min="10" max="4000" value="500"></label>
+        <label class="check"><input id="subdomains" type="checkbox"> Include subdomains (blog, docs, etc.)</label>
+        <label class="check"><input id="sources" type="checkbox"> Recover sources from public source maps (Exact mode)</label>
+        <label class="check"><input id="robots" type="checkbox"> Respect robots.txt</label>
       </details>
       <div id="turnstile" class="turnstile" hidden></div>
-      <button type="submit" id="go" class="primary">স্ক্যান করুন · Scan</button>
+      <button type="submit" id="go" class="primary">Scan website</button>
     </form>
 
     <p id="error" class="error" role="alert" hidden></p>
@@ -57,57 +57,57 @@
       <div class="bar" id="barWrap"><div id="bar"></div></div>
       <p id="current" class="muted mono"></p>
       <div class="actions">
-        <button type="button" id="cancel" class="quiet">বাতিল · Cancel</button>
-        <button type="button" id="again" class="primary" hidden>আবার ডাউনলোড · Download again</button>
+        <button type="button" id="cancel" class="quiet">Cancel</button>
+        <button type="button" id="again" class="primary" hidden>Download again</button>
       </div>
       <ul id="notes" class="notes" hidden></ul>
     </section>
 
     <section id="report" class="card report" hidden aria-live="polite">
-      <p class="card-title">কী দিয়ে বানানো · Built with</p>
+      <p class="card-title">Detected technology</p>
       <p id="reportSummary" class="muted"></p>
       <dl class="facts">
-        <div><dt>প্ল্যাটফর্ম · Platform</dt><dd id="reportPlatform"></dd></div>
-        <div><dt>ফ্রেমওয়ার্ক · Frameworks</dt><dd id="reportFrameworks"></dd></div>
-        <div><dt>লাইব্রেরি · Libraries</dt><dd id="reportLibraries"></dd></div>
-        <div><dt>অ্যানালিটিক্স · Analytics</dt><dd id="reportAnalytics"></dd></div>
-        <div><dt>হোস্টিং ও CDN · Hosting</dt><dd id="reportHosting"></dd></div>
+        <div><dt>Platform</dt><dd id="reportPlatform"></dd></div>
+        <div><dt>Frameworks</dt><dd id="reportFrameworks"></dd></div>
+        <div><dt>Libraries</dt><dd id="reportLibraries"></dd></div>
+        <div><dt>Analytics</dt><dd id="reportAnalytics"></dd></div>
+        <div><dt>Hosting &amp; CDN</dt><dd id="reportHosting"></dd></div>
         <div id="reportWordpressRow" hidden><dt>WordPress</dt><dd id="reportWordpress"></dd></div>
-        <div><dt>পেজ · Pages</dt><dd><details id="reportPages"><summary></summary><ul class="pages"></ul></details></dd></div>
+        <div><dt>Pages</dt><dd><details id="reportPages"><summary></summary><ul class="pages"></ul></details></dd></div>
         <div><dt>SEO · Head</dt><dd id="reportHead"></dd></div>
         <div><dt>robots · sitemap</dt><dd id="reportCrawl"></dd></div>
-        <div><dt>হোম পেজের রেসপন্স · Response</dt><dd id="reportResponse"></dd></div>
-        <div><dt>নোট · Notes</dt><dd><ul id="reportNotes" class="notes"></ul></dd></div>
+        <div><dt>Homepage response</dt><dd id="reportResponse"></dd></div>
+        <div><dt>Notes</dt><dd><ul id="reportNotes" class="notes"></ul></dd></div>
       </dl>
       <div class="actions">
-        <button type="button" id="download" class="primary">পুরো সাইট ডাউনলোড · Download the whole site</button>
-        <button type="button" id="reportCancel" class="quiet">বাতিল · Cancel</button>
+        <button type="button" id="download" class="primary">Download the website</button>
+        <button type="button" id="reportCancel" class="quiet">Cancel</button>
       </div>
     </section>
 
     <section id="weights" class="card" hidden>
-      <p class="card-title">ফাইলের ওজন · Asset weight</p>
+      <p class="card-title">Asset sizes</p>
       <ul id="weightList" class="weights"></ul>
     </section>
 
     <section id="wpTheme" class="card wp" hidden>
-      <p class="card-title">WordPress থিম · WordPress theme</p>
-      <p class="muted">হোম পেজ থেকে ক্লাসিক থিম: style.css, functions.php, header.php, index.php, footer.php আর assets/। আবার কিছু নামানো হবে না। Classic theme from the home page, built from this download.</p>
+      <p class="card-title">WordPress theme</p>
+      <p class="muted">Build a classic WordPress theme from the downloaded homepage and assets, including style.css, functions.php, header.php, index.php and footer.php. No second crawl is required.</p>
       <div class="fields">
-        <label>থিমের নাম · Theme Name <input id="wpName" maxlength="60" autocomplete="off"></label>
+        <label>Theme name <input id="wpName" maxlength="60" autocomplete="off"></label>
         <small class="field-error" data-error-for="name"></small>
-        <label>স্লাগ · Slug <input id="wpSlug" maxlength="40" autocomplete="off" spellcheck="false"></label>
+        <label>Slug <input id="wpSlug" maxlength="40" autocomplete="off" spellcheck="false"></label>
         <small class="field-error" data-error-for="slug"></small>
-        <label>লেখক · Author <input id="wpAuthor" maxlength="80" autocomplete="off"></label>
+        <label>Author <input id="wpAuthor" maxlength="80" autocomplete="off"></label>
         <small class="field-error" data-error-for="author"></small>
-        <label>লেখকের লিংক · Author URI <input id="wpAuthorUri" type="url" placeholder="https://" autocomplete="off" spellcheck="false"></label>
+        <label>Author URL <input id="wpAuthorUri" type="url" placeholder="https://" autocomplete="off" spellcheck="false"></label>
         <small class="field-error" data-error-for="authorUri"></small>
-        <label>ভার্সন · Version <input id="wpVersion" value="1.0.0" autocomplete="off" spellcheck="false"></label>
+        <label>Version <input id="wpVersion" value="1.0.0" autocomplete="off" spellcheck="false"></label>
         <small class="field-error" data-error-for="version"></small>
-        <label>বর্ণনা · Description <input id="wpDescription" maxlength="300" autocomplete="off"></label>
+        <label>Description <input id="wpDescription" maxlength="300" autocomplete="off"></label>
         <small class="field-error" data-error-for="description"></small>
       </div>
-      <button type="button" id="wpBuild" class="primary">থিম জিপ নিন · Download theme</button>
+      <button type="button" id="wpBuild" class="primary">Download WordPress theme</button>
     </section>
 
     <p id="transportNote" class="note"></p>
@@ -115,24 +115,24 @@
     </div>
 
     <section class="card ext" id="extension">
-      <p class="card-title">Chrome এক্সটেনশন · Chrome extension</p>
-      <p class="muted">যে কোনো সাইট, কোনো সার্ভার সীমা ছাড়াই। সাইড প্যানেল থেকে এক ক্লিকে চলমান ট্যাবের পুরো সাইট সেভ করুন।</p>
-      <button type="button" id="getExtension" class="quiet">এক্সটেনশন জিপ নিন · Get the extension</button>
-      <ol class="muted small"><li>জিপ আনজিপ করুন।</li><li>chrome://extensions → Developer mode চালু → Load unpacked → ফোল্ডারটি দিন।</li><li>যে সাইট রাখতে চান সেখানে গিয়ে আইকনে ক্লিক করুন।</li></ol>
+      <p class="card-title">Chrome extension</p>
+      <p class="muted">Capture and save the active tab and its resources from Chrome’s side panel. The extension avoids server-side per-file transfer limits; browser and website permissions still apply.</p>
+      <button type="button" id="getExtension" class="quiet">Download Chrome extension</button>
+      <ol class="muted small"><li>Unzip the downloaded extension.</li><li>Open chrome://extensions, enable Developer mode, choose Load unpacked, and select the extracted folder.</li><li>Visit a website you are authorized to archive, then open the extension from the Chrome toolbar.</li></ol>
     </section>
 
     <ol class="steps" id="steps">
-      <li><span>১</span><div><b>লিংক দিন</b><p>যে সাইট রাখতে চান, তার ঠিকানা বসান।</p></div></li>
-      <li><span>২</span><div><b>স্ক্যান করে দেখুন</b><p>সব পেজ পড়ে দেখায় প্ল্যাটফর্ম, ফ্রেমওয়ার্ক, লাইব্রেরি আর হোস্টিং।</p></div></li>
-      <li><span>৩</span><div><b>ডাউনলোড করুন</b><p>সব পেজ আর ফাইল নামে; জিপ Downloads ফোল্ডারে যায়।</p></div></li>
-      <li><span>৪</span><div><b>index.html খুলুন</b><p>ইন্টারনেট ছাড়াই সব পেজ, ছবি, ফন্ট, অ্যানিমেশন চলবে।</p></div></li>
+      <li><span>1</span><div><b>Enter a URL</b><p>Enter the address of the website you want to archive.</p></div></li>
+      <li><span>2</span><div><b>Review the scan</b><p>Review discovered pages, platform, frameworks, libraries and hosting signals.</p></div></li>
+      <li><span>3</span><div><b>Download the archive</b><p>The pages and assets are packaged into a ZIP file and saved to your Downloads folder.</p></div></li>
+      <li><span>4</span><div><b>Open index.html</b><p>Browse the saved pages and supported local assets without an internet connection.</p></div></li>
     </ol>
-    <p class="note">লগইনের ভিতরের পেজ, সার্ভারের কাজ (ফর্ম পাঠানো, সার্চ, পেমেন্ট) আর অন্য সাইটের এম্বেড (YouTube, ম্যাপ) অফলাইনে চলে না। শুধু যে সাইট কপি করার অধিকার আছে, সেটাই সেভ করুন।</p>
+    <p class="note">Downloads contain only public, accessible files and responses. They cannot extract private backend source code, databases, server secrets or inaccessible authenticated pages. Logins, server-side actions (form submissions, search and payments) and third-party embeds (such as YouTube and maps) may not work offline. Archive only websites you own or are authorized to copy.</p>
     <footer class="legal">
-      <p><b>দায়িত্বশীল ব্যবহার · Responsible use:</b> শুধু নিজের বা অনুমতি আছে এমন সাইট আর্কাইভ বা কনভার্ট করুন। Only archive or convert websites you own or have permission to use.</p>
+      <p><b>Responsible use:</b> Archive or convert only websites you own or are authorized to use.</p>
       <p>© PINCODE IT · <a href="mailto:admin@pincodeit.com">admin@pincodeit.com</a></p>
     </footer>
-    <p class="foot"><a href="tools.html">সব টুলস / All tools</a> · <a href="api-intelligence.html">API &amp; Server Intelligence</a> · <a href="studio.html">পুরনো স্টুডিও</a></p>
+    <p class="foot"><a href="tools.html">All tools</a> · <a href="api-intelligence.html">API &amp; Server Intelligence</a> · <a href="studio.html">Full workspace</a></p>
   </main>
   <script src="vendor/jszip.min.js"></script>
   <script src="assets/mirror-core.js"></script>

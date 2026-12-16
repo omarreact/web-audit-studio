@@ -1,5 +1,5 @@
 /* save.pincodeit.com API logic (imported by src/worker.js, the Worker entry).
- * Static files (the downloader page) are served by Workers Assets without running the Worker.
+ * Static pages and application assets are served by Workers Assets without running the Worker.
  * The Worker answers only /api/*:
  *   GET  /api/proxy/status  proxy settings for the page (also shipped at build time in assets/site-config.js)
  *   POST /api/session       Turnstile check -> short HMAC-signed HttpOnly cookie (only when configured)

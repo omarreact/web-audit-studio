@@ -1,7 +1,7 @@
 # site-save: save.pincodeit.com
 
-The Worker behind save.pincodeit.com. It serves the Website Downloader page (built from this repo's `index.html` and
-`assets/`) as static files, and answers three API routes for it:
+The Worker behind save.pincodeit.com. It serves the complete Web Audit Studio frontend—Website Downloader, the tools hub,
+API Intelligence, focused audit/conversion pages and the full workspace—as same-origin static files. It answers three API routes:
 
 | Route | What it does |
 | --- | --- |
@@ -20,8 +20,7 @@ Every API response has `X-Content-Type-Options: nosniff`; proxied bodies are sen
 node cloudflare/site-save/build.mjs
 ```
 
-It empties and fills `public/` (git-ignored): the page with versioned `?v=<hash>` asset URLs, `assets/site-config.js`,
-the extension files and `_headers` (security headers, immutable caching for `/assets/*` and `/vendor/*`).
+It empties and fills `public/` (git-ignored): all public tool pages, shared `assets/` and `vendor/` directories, the downloader page with versioned `?v=<hash>` asset URLs, `assets/site-config.js`, the Chrome extension, `robots.txt`, `sitemap.xml` and `_headers`. Tool links stay on `save.pincodeit.com`; static assets use revalidating cache headers so updates are not pinned for a year.
 
 ## Run locally
 
