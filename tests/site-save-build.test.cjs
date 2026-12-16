@@ -86,7 +86,7 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
     'index.html', 'tools.html', 'api-intelligence.html', 'studio.html',
     'website-audit.html', 'ai-analysis.html', 'website-editor.html',
     'html-converter.html', 'wordpress-converter.html', 'nextjs-converter.html',
-    'website-export.html'
+    'website-export.html', 'siteforge/index.html'
   ];
   for (const page of pages) {
     assert.ok(require('node:fs').existsSync(join(pub, page)), page + ' missing from the production site');
@@ -94,12 +94,13 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   for (const asset of [
     'assets/app.js', 'assets/app.css', 'assets/tool-pages.css',
     'assets/api-intelligence.js', 'assets/api-intelligence-ui.js',
-    'assets/save.js', 'vendor/jszip.min.js'
+    'assets/save.js', 'vendor/jszip.min.js', 'siteforge/assets/app.css', 'siteforge/assets/app.js', 'siteforge/assets/compile.js', 'siteforge/vendor/jszip.min.js'
   ]) assert.ok(require('node:fs').existsSync(join(pub, asset)), asset + ' missing from the production site');
 
   const index = readFileSync(join(pub, 'index.html'), 'utf8');
   const tools = readFileSync(join(pub, 'tools.html'), 'utf8');
   const workspace = readFileSync(join(pub, 'studio.html'), 'utf8');
+  const siteforge = readFileSync(join(pub, 'siteforge/index.html'), 'utf8');
   const sitemap = readFileSync(join(pub, 'sitemap.xml'), 'utf8');
   const robots = readFileSync(join(pub, 'robots.txt'), 'utf8');
   assert.match(index, /<html lang="en">/);
@@ -109,5 +110,8 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   assert.match(tools, /href="nextjs-converter.html"/);
   assert.match(workspace, /href="tools.html"/);
   assert.ok(sitemap.includes('https://save.pincodeit.com/tools.html'));
+  assert.ok(sitemap.includes('https://save.pincodeit.com/siteforge/'));
+  assert.match(siteforge, /<html lang="en">/);
+  assert.doesNotMatch(siteforge, /\p{Script=Bengali}/u, 'SiteForge UI must be English');
   assert.ok(robots.includes('Sitemap: https://save.pincodeit.com/sitemap.xml'));
 });

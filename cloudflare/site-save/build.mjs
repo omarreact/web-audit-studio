@@ -13,7 +13,7 @@ const SITE_ORIGIN = 'https://save.pincodeit.com';
 const PUBLIC_PAGES = [
   'tools.html', 'api-intelligence.html', 'studio.html', 'website-audit.html',
   'ai-analysis.html', 'website-editor.html', 'html-converter.html',
-  'wordpress-converter.html', 'nextjs-converter.html', 'website-export.html', '404.html'
+  'wordpress-converter.html', 'nextjs-converter.html', 'website-export.html', 'siteforge/index.html', '404.html'
 ];
 const COPY = ['favicon.svg', 'assets/save-glass.css', 'assets/save-ui.js', 'assets/exact-next.js', 'assets/mirror-core.js', 'assets/offline-shim.js', 'assets/site-detect.js', 'assets/wp-theme.js',
   'vendor/jszip.min.js'];
@@ -43,6 +43,11 @@ mkdirSync(out, { recursive: true });
 cpSync(join(root, 'assets'), join(out, 'assets'), { recursive: true });
 cpSync(join(root, 'vendor'), join(out, 'vendor'), { recursive: true });
 for (const page of PUBLIC_PAGES) write(page, read(page));
+
+// SiteForge is a standalone browser app. Publish only its runtime files, not tests or worker source.
+for (const file of ['app.css', 'app.js', 'compile.js']) write('siteforge/assets/' + file, read('siteforge/' + file));
+write('siteforge/favicon.svg', read('siteforge/favicon.svg'));
+write('siteforge/vendor/jszip.min.js', read('vendor/jszip.min.js'));
 
 // Proxy settings ship as a static file, so loading the page costs no Worker call.
 // The session flag follows the public site key; the owner sets both secrets together with it.
@@ -82,7 +87,7 @@ write('robots.txt', [
   'Disallow: /api/',
   'Sitemap: ' + SITE_ORIGIN + '/sitemap.xml'
 ].join(String.fromCharCode(10)));
-const sitemapPaths = ['/', ...PUBLIC_PAGES.filter(page => page !== '404.html').map(page => '/' + page)];
+const sitemapPaths = ['/', ...PUBLIC_PAGES.filter(page => page !== '404.html').map(page => page === 'siteforge/index.html' ? '/siteforge/' : '/' + page)];
 const sitemap = '<?xml version="1.0" encoding="UTF-8"?>' +
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
   sitemapPaths.map(path => '<url><loc>' + SITE_ORIGIN + path + '</loc></url>').join('') +

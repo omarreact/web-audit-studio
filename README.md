@@ -20,7 +20,7 @@ The production site serves the full suite on one origin:
 - **Website Export** — export captured assets, reports and supported archive formats.
 - **Full Workspace** — the combined browser-based capture, inspection, editor and export workspace.
 
-Open the [All Tools hub](https://save.pincodeit.com/tools.html) to access every tool. Each focused workspace keeps its own in-memory session; use ZIP export/import to move a capture between pages.
+Open the [All Tools hub](https://save.pincodeit.com/tools.html) to access every tool, or go directly to [SiteForge](https://save.pincodeit.com/siteforge/) for WordPress block-theme generation. Each focused workspace keeps its own in-memory session; use ZIP export/import to move a capture between pages.
 
 ## Website archive structure
 
