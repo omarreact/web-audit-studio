@@ -103,11 +103,11 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   const sitemap = readFileSync(join(pub, 'sitemap.xml'), 'utf8');
   const robots = readFileSync(join(pub, 'robots.txt'), 'utf8');
   assert.match(index, /<html lang="en">/);
-  assert.doesNotMatch(index, /[\\u0980-\\u09FF]/, 'downloader UI must be English');
-  assert.doesNotMatch(index, /omarreact\\.github\\.io\\/web-audit-studio/, 'tool links must remain on the custom domain');
+  assert.doesNotMatch(index, /\p{Script=Bengali}/u, 'downloader UI must be English');
+  assert.ok(!index.includes('omarreact.github.io/web-audit-studio'), 'tool links must remain on the custom domain');
   assert.match(tools, /href="website-audit.html"/);
   assert.match(tools, /href="nextjs-converter.html"/);
   assert.match(workspace, /href="tools.html"/);
-  assert.match(sitemap, /https:\\/\\/save\\.pincodeit\\.com\\/tools\\.html/);
-  assert.match(robots, /Sitemap: https:\\/\\/save\\.pincodeit\\.com\\/sitemap\\.xml/);
+  assert.ok(sitemap.includes('https://save.pincodeit.com/tools.html'));
+  assert.ok(robots.includes('Sitemap: https://save.pincodeit.com/sitemap.xml'));
 });
