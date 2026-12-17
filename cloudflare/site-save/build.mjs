@@ -11,11 +11,11 @@ const root = resolve(here, '../..');
 const out = join(here, 'public');
 const SITE_ORIGIN = 'https://save.pincodeit.com';
 const PUBLIC_PAGES = [
-  'tools.html', 'api-intelligence.html', 'studio.html', 'website-audit.html',
+  'dashboard.html', 'tools.html', 'api-intelligence.html', 'studio.html', 'website-audit.html',
   'ai-analysis.html', 'website-editor.html', 'html-converter.html',
   'wordpress-converter.html', 'nextjs-converter.html', 'website-export.html', 'siteforge/index.html', '404.html'
 ];
-const COPY = ['favicon.svg', 'assets/save-glass.css', 'assets/save-ui.js', 'assets/exact-next.js', 'assets/mirror-core.js', 'assets/offline-shim.js', 'assets/site-detect.js', 'assets/wp-theme.js',
+const COPY = ['favicon.svg', 'assets/save-glass.css', 'assets/save-ui.js', 'assets/workspace-shell.css', 'assets/workspace-shell.js', 'assets/exact-next.js', 'assets/mirror-core.js', 'assets/offline-shim.js', 'assets/site-detect.js', 'assets/wp-theme.js',
   'vendor/jszip.min.js'];
 
 const read = p => readFileSync(join(root, p), 'utf8');
@@ -78,7 +78,24 @@ for (const [p, v] of Object.entries(versions)) {
 for (const p of ['assets/site-config.js', 'assets/save.js', 'assets/save-glass.css', 'assets/save-ui.js', 'assets/exact-next.js', 'vendor/jszip.min.js']) {
   if (!html.includes(p + '?v=')) throw new Error('index.html: ' + p + ' is not referenced');
 }
+// Give every page the same workspace navigation without changing its tool-specific DOM or handlers.
+const workspaceCss = 'assets/workspace-shell.css?v=' + versions['assets/workspace-shell.css'];
+const workspaceJs = 'assets/workspace-shell.js?v=' + versions['assets/workspace-shell.js'];
+function injectWorkspaceShell(pageHtml, prefix = '') {
+  if (pageHtml.includes('workspace-shell.js')) throw new Error('Workspace shell already exists in a source page');
+  const cssTag = '<link rel="stylesheet" href="' + prefix + workspaceCss + '">';
+  const jsTag = '<script src="' + prefix + workspaceJs + '" defer></script>';
+  if (!pageHtml.includes('</head>') || !pageHtml.includes('</body>')) throw new Error('Cannot inject workspace shell into a page without head/body');
+  return pageHtml.replace('</head>', '  ' + cssTag + '\n</head>').replace('</body>', '  ' + jsTag + '\n</body>');
+}
+html = injectWorkspaceShell(html);
 write('index.html', html);
+
+for (const page of PUBLIC_PAGES) {
+  const prefix = page.startsWith('siteforge/') ? '../' : '';
+  const source = readFileSync(join(out, page), 'utf8');
+  write(page, injectWorkspaceShell(source, prefix));
+}
 
 // Publish crawler discovery files for the complete tool suite.
 write('robots.txt', [
