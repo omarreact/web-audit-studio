@@ -1,3 +1,17 @@
-.tools-hub{width:min(70rem,calc(100% - 2rem))}.tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.8rem;margin-top:1.6rem}.tool-link{display:flex;flex-direction:column;gap:.4rem;padding:1.2rem;border:1px solid var(--line);border-radius:.9rem;background:var(--surface);color:var(--fg);text-decoration:none}.tool-link span{color:var(--muted);font-size:.9rem}.tool-link:focus-visible,.tool-link:hover{outline:2px solid var(--primary)}
-
-.hub-nav{display:flex;gap:.9rem;flex-wrap:wrap;font-size:.88rem}.hub-nav a{color:var(--muted);text-decoration:none}.hub-nav a:hover,.hub-nav a:focus-visible{color:var(--primary);text-decoration:underline}@media(max-width:640px){.top{align-items:flex-start;gap:.75rem;flex-direction:column}.hub-nav{gap:.65rem}}
+.tools-hub { width: min(900px,calc(100% - 2rem)); padding-top: 1.6rem; padding-bottom: 3rem; }
+.hub-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.hub-header nav { display:flex; flex-wrap:wrap; gap:1rem; font-size:.88rem; }
+.hub-header nav a { color:var(--muted); text-decoration:none; }
+.hub-header nav a:hover { color:var(--fg); text-decoration:underline; }
+.hub-intro { margin:2rem 0 1.5rem; }
+.hub-intro h1 { margin:0; font-size:clamp(2rem,5vw,2.7rem); letter-spacing:-.04em; }
+.hub-intro .lead { margin:.45rem 0 0; }
+.tool-group { margin-top:1.7rem; }
+.tool-group h2 { margin:0 0 .7rem; font-size:1rem; }
+.tool-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.65rem; }
+.tool-link { display:flex; flex-direction:column; gap:.25rem; min-height:5.2rem; padding:.9rem 1rem; border:1px solid var(--line); border-radius:.75rem; background:var(--surface); color:var(--fg); text-decoration:none; transition:border-color .15s,background .15s; }
+.tool-link:hover,.tool-link:focus-visible { border-color:var(--primary); background:var(--surface-soft,var(--surface)); }
+.tool-link strong { font-size:.92rem; }
+.tool-link span { color:var(--muted); font-size:.82rem; line-height:1.4; }
+.hub-note { margin:1.7rem 0 0; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.82rem; }
+@media(max-width:520px) { .hub-header { align-items:flex-start; flex-direction:column; } .hub-header nav { gap:.75rem; } }
