@@ -94,7 +94,7 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   for (const asset of [
     'assets/app.js', 'assets/app.css', 'assets/tool-pages.css',
     'assets/api-intelligence.js', 'assets/api-intelligence-ui.js',
-    'assets/save.js', 'vendor/jszip.min.js', 'siteforge/assets/app.css', 'siteforge/assets/app.js', 'siteforge/assets/compile.js', 'siteforge/vendor/jszip.min.js'
+    'assets/save.js', 'assets/workspace-shell.css', 'assets/workspace-shell.js', 'vendor/jszip.min.js', 'siteforge/assets/app.css', 'siteforge/assets/app.js', 'siteforge/assets/compile.js', 'siteforge/vendor/jszip.min.js'
   ]) assert.ok(require('node:fs').existsSync(join(pub, asset)), asset + ' missing from the production site');
 
   const index = readFileSync(join(pub, 'index.html'), 'utf8');
@@ -104,6 +104,9 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   const sitemap = readFileSync(join(pub, 'sitemap.xml'), 'utf8');
   const robots = readFileSync(join(pub, 'robots.txt'), 'utf8');
   assert.match(index, /<html lang="en">/);
+  assert.ok(index.includes('assets/workspace-shell.css?v='), 'root page must load the versioned workspace shell CSS');
+  assert.ok(index.includes('assets/workspace-shell.js?v='), 'root page must load the versioned workspace shell JS');
+  assert.match(index, /id="form"/, 'downloader form must remain intact after shell injection');
   assert.doesNotMatch(index, /\p{Script=Bengali}/u, 'downloader UI must be English');
   assert.ok(!index.includes('omarreact.github.io/web-audit-studio'), 'tool links must remain on the custom domain');
   assert.match(tools, /href="website-audit.html"/);
@@ -122,4 +125,13 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   assert.match(siteforge, /<html lang="en">/);
   assert.doesNotMatch(siteforge, /\p{Script=Bengali}/u, 'SiteForge UI must be English');
   assert.ok(robots.includes('Sitemap: https://save.pincodeit.com/sitemap.xml'));
+
+  for (const page of pages.filter(page => page !== 'index.html')) {
+    const html = readFileSync(join(pub, page), 'utf8');
+    const prefix = page.startsWith('siteforge/') ? '../' : '';
+    assert.ok(html.includes('href="' + prefix + 'assets/workspace-shell.css?v='), page + ' must load the shared workspace stylesheet');
+    assert.ok(html.includes('src="' + prefix + 'assets/workspace-shell.js?v='), page + ' must load the shared workspace script');
+  }
+  assert.match(workspace, /id="scanBtn"/, 'existing scan controls must remain intact');
+  assert.match(siteforge, /id="urlForm"/, 'SiteForge forms must remain intact');
 });
