@@ -156,3 +156,13 @@ test('workspace shell keeps sidebar navigation accessible and responsive', () =>
   assert.ok(shellCss.includes('.was-topbar #helpBtn {'), 'help control must not be forced into an icon-only square');
   assert.ok(shellCss.includes('@media (max-width: 420px)'), 'compact mobile topbar rules must be present');
 });
+
+
+test('mobile workspace navigation preserves the full drawer and Help action', () => {
+  const shellCss = readFileSync(join(root, 'assets/workspace-shell.css'), 'utf8');
+  const mobileBlock = shellCss.slice(shellCss.indexOf('@media (max-width: 820px)'), shellCss.indexOf('@media (max-width: 620px)'));
+  const compactBlock = shellCss.slice(shellCss.indexOf('@media (max-width: 420px)'), shellCss.indexOf('@media (prefers-reduced-motion'));
+  assert.ok(mobileBlock.includes('body.was-sidebar-collapsed { --was-sidebar-width: 258px; }'), 'mobile drawer should ignore the desktop collapsed rail width');
+  assert.ok(mobileBlock.includes('body.was-sidebar-collapsed .was-nav-link > span:last-child { display: inline; }'), 'mobile drawer should keep navigation labels visible');
+  assert.ok(compactBlock.includes('.was-topbar #helpBtn { display: inline-flex;'), 'Help should remain accessible on small screens');
+});
