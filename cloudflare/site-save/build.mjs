@@ -11,7 +11,7 @@ const root = resolve(here, '../..');
 const out = join(here, 'public');
 const SITE_ORIGIN = 'https://save.pincodeit.com';
 const PUBLIC_PAGES = [
-  'tools.html', 'api-intelligence.html', 'studio.html', 'website-audit.html',
+  'dashboard.html', 'tools.html', 'api-intelligence.html', 'studio.html', 'website-audit.html',
   'ai-analysis.html', 'website-editor.html', 'html-converter.html',
   'wordpress-converter.html', 'nextjs-converter.html', 'website-export.html', 'siteforge/index.html', '404.html'
 ];

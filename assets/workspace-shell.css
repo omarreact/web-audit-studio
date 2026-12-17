@@ -378,3 +378,99 @@ body.was-sidebar-collapsed .was-nav-icon { width: 20px; height: 20px; }
 @media (prefers-reduced-motion: reduce) {
   #was-sidebar, #was-main, #was-sidebar-overlay, .was-nav-link { transition: none !important; }
 }
+
+/* Dashboard overview: a compact task workspace, not a marketing landing page. */
+.was-dashboard { width: 100%; }
+.was-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin: 0 0 22px; }
+.was-metric {
+  min-width: 0;
+  padding: 16px 17px;
+  border: 1px solid var(--was-border);
+  border-radius: 12px;
+  background: var(--was-panel);
+  box-shadow: var(--was-shadow);
+}
+.was-metric-label { color: var(--was-muted); font-size: 11px; font-weight: 600; }
+.was-metric-value { display: block; margin-top: 7px; color: var(--was-text); font-size: 26px; font-weight: 750; line-height: 1; letter-spacing: -.04em; }
+.was-metric-note { display: block; margin-top: 8px; color: var(--was-muted); font-size: 10px; }
+.was-dashboard-columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.was-dashboard-panel {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--was-border);
+  border-radius: 12px;
+  background: var(--was-panel);
+  box-shadow: var(--was-shadow);
+}
+.was-dashboard-panel + .was-dashboard-panel { margin-top: 15px; }
+.was-dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 13px; }
+.was-dashboard-heading h2 { margin: 0; color: var(--was-text); font-size: 14px; font-weight: 700; }
+.was-dashboard-heading p { margin: 3px 0 0; color: var(--was-muted); font-size: 11px; }
+.was-dashboard-text-link { color: var(--was-accent); font-size: 11px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.was-dashboard-text-link:hover { text-decoration: underline; }
+.was-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.was-quick-card {
+  display: flex;
+  min-height: 94px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--was-border);
+  border-radius: 10px;
+  background: var(--was-bg);
+  color: var(--was-text);
+  text-decoration: none;
+  transition: border-color .15s ease, transform .15s ease, background .15s ease;
+}
+.was-quick-card:hover { transform: translateY(-1px); border-color: var(--was-accent); background: var(--was-hover); }
+.was-quick-icon {
+  display: grid;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--was-border);
+  border-radius: 9px;
+  background: var(--was-panel);
+  color: var(--was-accent);
+}
+.was-quick-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.was-quick-card strong { display: block; color: var(--was-text); font-size: 12px; font-weight: 700; }
+.was-quick-card small { display: block; margin-top: 4px; color: var(--was-muted); font-size: 10px; line-height: 1.45; }
+.was-tool-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.was-tool-group h3 { margin: 0 0 7px; color: var(--was-muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.was-tool-row {
+  display: flex;
+  min-height: 37px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 8px;
+  border-top: 1px solid var(--was-border);
+  color: var(--was-text);
+  font-size: 11px;
+  text-decoration: none;
+}
+.was-tool-row:hover { border-radius: 7px; background: var(--was-hover); }
+.was-tool-row small { color: var(--was-muted); font-size: 10px; }
+.was-workflow-list { margin: 0; padding: 0; list-style: none; }
+.was-workflow-list li { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--was-border); }
+.was-workflow-list li:first-child { padding-top: 0; border-top: 0; }
+.was-workflow-number { display: grid; flex: none; width: 24px; height: 24px; place-items: center; border-radius: 7px; background: var(--was-active); color: var(--was-accent); font-size: 10px; font-weight: 750; }
+.was-workflow-list strong { display: block; color: var(--was-text); font-size: 11px; }
+.was-workflow-list small { display: block; margin-top: 3px; color: var(--was-muted); font-size: 10px; line-height: 1.45; }
+.was-workspace-note { color: var(--was-muted); font-size: 11px; line-height: 1.65; }
+.was-workspace-note strong { color: var(--was-text); }
+@media (max-width: 1100px) {
+  .was-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .was-dashboard-columns { grid-template-columns: minmax(0, 1fr) 260px; }
+}
+@media (max-width: 820px) { .was-dashboard-columns { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .was-metrics { gap: 8px; }
+  .was-metric { padding: 13px; }
+  .was-metric-value { font-size: 23px; }
+  .was-dashboard-panel { padding: 14px; }
+  .was-quick-grid, .was-tool-groups { grid-template-columns: 1fr; }
+  .was-quick-card { min-height: 76px; }
+}

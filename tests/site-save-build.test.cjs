@@ -83,7 +83,7 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   execFileSync(process.execPath, [join(root, 'cloudflare/site-save/build.mjs')], { cwd: root, stdio: 'pipe' });
   const pub = join(root, 'cloudflare/site-save/public');
   const pages = [
-    'index.html', 'tools.html', 'api-intelligence.html', 'studio.html',
+    'index.html', 'dashboard.html', 'tools.html', 'api-intelligence.html', 'studio.html',
     'website-audit.html', 'ai-analysis.html', 'website-editor.html',
     'html-converter.html', 'wordpress-converter.html', 'nextjs-converter.html',
     'website-export.html', 'siteforge/index.html'
@@ -98,12 +98,18 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   ]) assert.ok(require('node:fs').existsSync(join(pub, asset)), asset + ' missing from the production site');
 
   const index = readFileSync(join(pub, 'index.html'), 'utf8');
+  const dashboard = readFileSync(join(pub, 'dashboard.html'), 'utf8');
+  const workspaceShell = readFileSync(join(pub, 'assets/workspace-shell.js'), 'utf8');
   const tools = readFileSync(join(pub, 'tools.html'), 'utf8');
   const workspace = readFileSync(join(pub, 'studio.html'), 'utf8');
   const siteforge = readFileSync(join(pub, 'siteforge/index.html'), 'utf8');
   const sitemap = readFileSync(join(pub, 'sitemap.xml'), 'utf8');
   const robots = readFileSync(join(pub, 'robots.txt'), 'utf8');
   assert.match(index, /<html lang="en">/);
+  assert.match(dashboard, /Workspace overview/);
+  assert.match(dashboard, /11/);
+  assert.match(workspaceShell, /path: 'dashboard.html'/, 'brand and sidebar should route back to the workspace dashboard');
+  assert.match(workspaceShell, /was-search/, 'shared top bar should include global tool search');
   assert.ok(index.includes('assets/workspace-shell.css?v='), 'root page must load the versioned workspace shell CSS');
   assert.ok(index.includes('assets/workspace-shell.js?v='), 'root page must load the versioned workspace shell JS');
   assert.match(index, /id="form"/, 'downloader form must remain intact after shell injection');
@@ -120,6 +126,7 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   assert.ok(tools.includes('<h2>Inspect</h2>'));
   assert.ok(tools.includes('<h2>Edit &amp; convert</h2>'));
   assert.ok(tools.includes('href="siteforge/"'), 'SiteForge should remain in the tools hub');
+  assert.ok(sitemap.includes('https://save.pincodeit.com/dashboard.html'));
   assert.ok(sitemap.includes('https://save.pincodeit.com/tools.html'));
   assert.ok(sitemap.includes('https://save.pincodeit.com/siteforge/'));
   assert.match(siteforge, /<html lang="en">/);

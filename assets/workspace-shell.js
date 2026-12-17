@@ -27,7 +27,7 @@
 
   var groups = [
     { title: 'Workspace', items: [
-      { label: 'Dashboard', path: 'studio.html', icon: 'grid' }
+      { label: 'Dashboard', path: 'dashboard.html', icon: 'grid' }
     ]},
     { title: 'Inspect', items: [
       { label: 'Website Downloader', path: 'index.html', icon: 'download' },
@@ -56,6 +56,8 @@
     var pagePath = window.location.pathname.replace(/\/+$/, '').split('/').pop() || 'index.html';
     var pageTitle = document.title.replace(/\s*[|—-]\s*Web Audit Studio\s*$/i, '').replace(/^Web Audit Studio\s*[—-]\s*/i, '').trim();
     var pageDescription = (document.querySelector('meta[name="description"]') || {}).content || '';
+    var pageHeading = document.querySelector('.page-heading h1, .hub-intro h1, .kicker + h1, main h1');
+    if (pageHeading && pageHeading.textContent.trim()) pageTitle = pageHeading.textContent.trim();
     var sourceHeader = document.querySelector('header.bar');
     if (sourceHeader) {
       var titleNode = sourceHeader.querySelector('h1');
@@ -75,7 +77,7 @@
     var shell = document.createElement('div');
     shell.id = 'was-shell';
     shell.innerHTML = '<aside id="was-sidebar" aria-label="Workspace navigation">' +
-      '<div class="was-brand-row"><a class="was-brand" href="' + prefix + 'studio.html">' +
+      '<div class="was-brand-row"><a class="was-brand" href="' + prefix + 'dashboard.html">' +
       '<img src="' + prefix + 'favicon.svg" alt=""><span class="was-brand-copy"><strong>PINCODE IT</strong><small>Web Audit Studio</small></span></a>' +
       '<button type="button" id="was-sidebar-collapse" class="was-sidebar-toggle" aria-label="Collapse sidebar" aria-pressed="false">' + icon('tools') + '</button></div>' +
       '<nav class="was-nav-scroll" aria-label="Workspace sections">' +
@@ -241,7 +243,7 @@
       legacyTheme.addEventListener('click', function () {
         window.setTimeout(function () {
           var mode = document.documentElement.classList.contains('light') ? 'light' : 'dark';
-          safeStorageSet('was-workspace-theme', mode);
+          applyTheme(mode);
         }, 0);
       });
     } else {
