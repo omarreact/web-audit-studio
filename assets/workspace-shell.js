@@ -51,7 +51,7 @@
   function init() {
     if (!document.body || document.getElementById('was-shell')) return;
 
-    var isSiteForge = /\/siteforge\/?$/.test(window.location.pathname);
+    var isSiteForge = /\/siteforge(?:\/index\.html)?\/?$/i.test(window.location.pathname);
     var prefix = isSiteForge ? '../' : './';
     var pagePath = window.location.pathname.replace(/\/+$/, '').split('/').pop() || 'index.html';
     var pageTitle = document.title.replace(/\s*[|—-]\s*Web Audit Studio\s*$/i, '').replace(/^Web Audit Studio\s*[—-]\s*/i, '').trim();
@@ -154,7 +154,7 @@
     });
     groups.forEach(function (group) {
       group.items.forEach(function (item) {
-        var link = content.querySelector('.was-nav-link[data-was-path="' + item.path + '"]');
+        var link = shell.querySelector('.was-nav-link[data-was-path="' + item.path + '"]');
         if (!link) return;
         var isCurrent = item.path === 'siteforge/' ? isSiteForge : item.path.toLowerCase() === pathToMatch;
         if (isCurrent) link.setAttribute('aria-current', 'page');
@@ -211,6 +211,8 @@
     var collapseButton = document.getElementById('was-sidebar-collapse');
     var collapsed = safeStorageGet('was-sidebar-collapsed') === 'true';
     if (collapsed) document.body.classList.add('was-sidebar-collapsed');
+    collapseButton.setAttribute('aria-pressed', collapsed ? 'true' : 'false');
+    collapseButton.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
     collapseButton.addEventListener('click', function () {
       var next = document.body.classList.toggle('was-sidebar-collapsed');
       collapseButton.setAttribute('aria-pressed', next ? 'true' : 'false');
@@ -229,7 +231,7 @@
       menuButton.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     overlay.addEventListener('click', closeMenu);
-    content.querySelectorAll('.was-nav-link').forEach(function (link) { link.addEventListener('click', closeMenu); });
+    shell.querySelectorAll('.was-nav-link').forEach(function (link) { link.addEventListener('click', closeMenu); });
 
     var savedTheme = safeStorageGet('was-workspace-theme') || safeStorageGet('site-save-theme-v3') || 'light';
     function applyTheme(mode) {

@@ -142,3 +142,17 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   assert.match(workspace, /id="scanBtn"/, 'existing scan controls must remain intact');
   assert.match(siteforge, /id="urlForm"/, 'SiteForge forms must remain intact');
 });
+
+
+test('workspace shell keeps sidebar navigation accessible and responsive', () => {
+  const shellJs = readFileSync(join(root, 'assets/workspace-shell.js'), 'utf8');
+  const shellCss = readFileSync(join(root, 'assets/workspace-shell.css'), 'utf8');
+  assert.match(shellJs, /siteforge\(\?:.*index\\\.html/);
+  assert.ok(shellJs.includes("shell.querySelector('.was-nav-link[data-was-path=\"' + item.path + '\"]')"), 'active navigation must query the sidebar shell');
+  assert.ok(shellJs.includes("shell.querySelectorAll('.was-nav-link').forEach(function (link) { link.addEventListener('click', closeMenu); });"), 'mobile nav links must close the sidebar drawer');
+  assert.ok(shellJs.includes("collapseButton.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');"), 'saved collapsed state must expose the correct expand action');
+  assert.ok(shellCss.includes('body.was-sidebar-collapsed .was-sidebar-toggle { display: inline-flex; }'), 'collapsed sidebar must retain its expand control');
+  assert.ok(shellCss.includes('--was-action: #1d4ed8;'), 'dark mode actions must use a higher-contrast blue');
+  assert.ok(shellCss.includes('.was-topbar #helpBtn {'), 'help control must not be forced into an icon-only square');
+  assert.ok(shellCss.includes('@media (max-width: 420px)'), 'compact mobile topbar rules must be present');
+});
