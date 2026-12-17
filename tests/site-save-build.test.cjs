@@ -109,6 +109,14 @@ test('Cloudflare build publishes the complete English tool suite on the custom d
   assert.match(tools, /href="website-audit.html"/);
   assert.match(tools, /href="nextjs-converter.html"/);
   assert.match(workspace, /href="tools.html"/);
+  assert.match(index, /class="topbar"/, 'landing page should use the compact header');
+  assert.match(index, /Download mode/, 'primary download modes should remain visible');
+  assert.match(index, /Technical details/, 'scan details should be collapsible');
+  assert.match(index, /About offline downloads/, 'download limitations should remain accessible');
+  assert.doesNotMatch(index, /class="dock"/, 'decorative dock navigation should be removed');
+  assert.ok(tools.includes('<h2>Inspect</h2>'));
+  assert.ok(tools.includes('<h2>Edit &amp; convert</h2>'));
+  assert.ok(tools.includes('href="siteforge/"'), 'SiteForge should remain in the tools hub');
   assert.ok(sitemap.includes('https://save.pincodeit.com/tools.html'));
   assert.ok(sitemap.includes('https://save.pincodeit.com/siteforge/'));
   assert.match(siteforge, /<html lang="en">/);
