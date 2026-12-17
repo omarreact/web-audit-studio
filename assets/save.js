@@ -29,10 +29,10 @@
         // Files above the per-response size are fetched in parts, up to maxTotalBytes.
         transportLimit = Math.max(s.maxBytes, s.parts ? s.maxTotalBytes || 0 : 0);
         transport = SiteMirror.proxyTransport('api/proxy', s.maxBytes, transportLimit, { onUnauthorized: () => openSession(true) });
-        $('transportNote').textContent = 'সার্ভার মোড: যে কোনো পাবলিক সাইট। প্রতি ফাইলের সীমা ' + Math.round(transportLimit / 1048576) + ' MB; আরও বড় ভিডিওর জন্য Chrome এক্সটেনশন ব্যবহার করুন।';
+        $('transportNote').textContent = 'Server mode: any public website. Per-file limit: ' + Math.round(transportLimit / 1048576) + ' MB. Use the Chrome extension for larger media files.';
       } else {
         transport = SiteMirror.directTransport(fetch.bind(window), 100 * 1024 * 1024);
-        $('transportNote').textContent = 'ব্রাউজার মোড: শুধু যে সাইট CORS অনুমতি দেয়। সব সাইটের জন্য Chrome এক্সটেনশন নিন।';
+        $('transportNote').textContent = 'Browser mode: only websites that allow CORS. Use the Chrome extension for broader site coverage.';
       }
       turnstileBox.hidden = !needsSession();
     });
@@ -54,9 +54,9 @@
   }
   function normalize(raw) {
     const v = String(raw || '').trim();
-    if (!v) throw new Error('আগে ওয়েবসাইটের লিংক দিন · Enter a website address');
+    if (!v) throw new Error('Enter a website URL first.');
     const url = new URL(/^https?:\/\//i.test(v) ? v : 'https://' + v);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('শুধু http বা https লিংক · Only http(s) links');
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Only HTTP and HTTPS URLs are supported.');
     return url.href;
   }
   function fmt(bytes) {
@@ -82,7 +82,7 @@
       const s = document.createElement('script');
       s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=siteSaveTurnstileReady';
       s.async = true;
-      s.onerror = () => { turnstileLoad = null; reject(new Error('মানুষ যাচাই লোড হয়নি · The human check could not load')); };
+      s.onerror = () => { turnstileLoad = null; reject(new Error('Human verification could not be loaded.')); };
       document.head.appendChild(s);
     });
     return turnstileLoad;
@@ -101,7 +101,7 @@
           callback: t => tokenWaiter && tokenWaiter.resolve(t),
           // The check needs a click: bring the widget into view (the visitor may be scrolled down to the report).
           'before-interactive-callback': () => turnstileBox.scrollIntoView({ block: 'center', behavior: 'smooth' }),
-          'error-callback': () => tokenWaiter && tokenWaiter.reject(new Error('মানুষ যাচাই ব্যর্থ · The human check failed'))
+          'error-callback': () => tokenWaiter && tokenWaiter.reject(new Error('Human verification failed.'))
         });
       } else ts.reset(widgetId);
       ts.execute(widgetId);
@@ -119,7 +119,7 @@
         const r = await fetch('api/session', { method: 'POST', credentials: 'same-origin', signal,
           headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
         const body = await r.json().catch(() => null);
-        if (!r.ok) throw new Error((body && body.detail) || 'সেশন খোলা যায়নি · Could not start a session');
+        if (!r.ok) throw new Error((body && body.detail) || 'Could not start a session.');
         sessionOpen = true;
       })().finally(() => { sessionPending = null; });
     }
@@ -140,7 +140,7 @@
     return el;
   }
   const names = list => (list.length ? list.map(f => f.name).join(', ') : '—');
-  const CONFIDENCE = { high: 'নিশ্চিত · high', medium: 'সম্ভবত · medium', low: 'অল্প প্রমাণ · low' };
+  const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' };
   function homePage(pages) { return pages.find(p => p.depth === 0) || pages[0] || null; }
   function lines(pairs) {
     const ul = node('ul', null, 'kv');
@@ -152,8 +152,8 @@
     const pages = scan.pages || [];
     const found = SiteDetect.detect(pages.map(p => ({ url: p.finalUrl || p.url, doc: p.doc, meta: p.meta })));
     const p = found.platform;
-    $('reportSummary').textContent = pages.length + ' পেজ পড়া হয়েছে · ' + fmt(scan.bytes) + ' · ' +
-      (scan.assetsQueued || 0) + ' ফাইল ডাউনলোডের অপেক্ষায় · pages read, files waiting';
+    $('reportSummary').textContent = pages.length + ' pages scanned · ' + fmt(scan.bytes) + ' scanned · ' +
+      (scan.assetsQueued || 0) + ' files queued for download';
     fill('reportPlatform', [node('b', p.name), ' ', node('span', CONFIDENCE[p.confidence] || p.confidence, 'badge ' + p.confidence),
       node('small', p.evidence.join(' · '), 'evidence')]);
     $('reportFrameworks').textContent = names(found.frameworks);
@@ -162,10 +162,10 @@
     $('reportHosting').textContent = names(found.hosting);
     const wp = found.wordpress;
     $('reportWordpressRow').hidden = !(wp.themes.length || wp.plugins.length);
-    fill('reportWordpress', lines([['থিম · Theme', wp.themes.join(', ')], ['প্লাগইন · Plugins', wp.plugins.join(', ')]]));
+    fill('reportWordpress', lines([['Theme', wp.themes.join(', ')], ['Plugins', wp.plugins.join(', ')]]));
 
     const list = $('reportPages');
-    list.querySelector('summary').textContent = pages.length + ' পেজ · তালিকা দেখুন · show list';
+    list.querySelector('summary').textContent = pages.length + ' pages · Show list';
     const ul = fill(list.querySelector('ul'), []);
     for (const page of pages) {
       const li = node('li');
@@ -180,8 +180,8 @@
 
     const robots = scan.robots && scan.robots.status, sm = scan.sitemap || { files: 0, urls: 0 };
     fill('reportCrawl', lines([
-      ['robots.txt', robots == null ? 'পড়া হয়নি · not read' : robots === 200 ? '200 · পাওয়া গেছে' : robots + ' · পাওয়া যায়নি'],
-      ['sitemap', sm.files ? sm.urls + ' URL · ' + sm.files + ' ফাইল' : 'পাওয়া যায়নি · none']]));
+      ['robots.txt', robots == null ? 'Not checked' : robots === 200 ? '200 · Found' : robots + ' · Not found'],
+      ['sitemap', sm.files ? sm.urls + ' URLs · ' + sm.files + ' files' : 'Not found']]));
 
     const meta = (home && home.meta) || null;
     const hops = meta && meta.redirects ? [].concat(meta.redirects) : [];
@@ -191,19 +191,19 @@
       ['Redirects', hops.length ? hops.concat(home.finalUrl || home.url).join(' → ') : ''],
       ['server', meta && meta.server], ['x-powered-by', meta && meta['x-powered-by']],
       ['cf-cache-status', meta && meta['cf-cache-status']],
-      ['CSP', meta ? (csp ? 'আছে · present: ' + csp.slice(0, 120) + (csp.length > 120 ? '…' : '') : 'নেই · none') : ''],
-      ['Headers', meta ? '' : 'ব্রাউজার মোডে দেখা যায় না · not visible in browser mode']]) : '—');
+      ['CSP', meta ? (csp ? 'Present: ' + csp.slice(0, 120) + (csp.length > 120 ? '…' : '') : 'Not present') : ''],
+      ['Headers', meta ? '' : 'Not visible in browser mode']]) : '—');
 
     const noteList = fill('reportNotes', []);
     const add = text => noteList.append(node('li', text));
-    if (scan.moduleScripts) add(scan.moduleScripts + 'টি module script: জিপের open-offline-server দিয়ে খুলুন · needs the included local-server script');
-    if (scan.forms) add(scan.forms + 'টি ফর্ম অফলাইনে পাঠানো যাবে না · forms will not submit offline');
-    if (scan.iframes && scan.iframes.length) add(scan.iframes.length + 'টি এম্বেড (iframe) অনলাইনেই থাকবে · embeds stay online');
-    if (scan.skipped && scan.skipped.length) add(scan.skipped.length + 'টি পেজ সীমার কারণে বাদ · pages skipped by limits');
-    if (scan.failed && scan.failed.length) add(scan.failed.length + 'টি পেজ আনা যায়নি · pages could not be read');
-    if (!noteList.children.length) add('বিশেষ কিছু নেই · Nothing to flag');
+    if (scan.moduleScripts) add(scan.moduleScripts + ' module scripts: use the included open-offline-server script');
+    if (scan.forms) add(scan.forms + ' forms cannot submit while offline');
+    if (scan.iframes && scan.iframes.length) add(scan.iframes.length + ' embedded frames remain online-only');
+    if (scan.skipped && scan.skipped.length) add(scan.skipped.length + ' pages skipped because of limits');
+    if (scan.failed && scan.failed.length) add(scan.failed.length + ' pages could not be fetched');
+    if (!noteList.children.length) add('Nothing to flag');
 
-    download.textContent = single ? 'এই পেজ ডাউনলোড · Download this page' : 'পুরো সাইট ডাউনলোড · Download the whole site';
+    download.textContent = single ? 'Download this page' : 'Download the whole website';
     download.hidden = false;
     $('reportCancel').hidden = false;
     report.hidden = false;
@@ -218,7 +218,7 @@
     });
   }
 
-  const KINDS = [['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript'], ['images', 'ছবি · Images'], ['fonts', 'ফন্ট · Fonts'], ['media', 'মিডিয়া · Media'], ['other', 'অন্যান্য · Other']];
+  const KINDS = [['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript'], ['images', 'Images'], ['fonts', 'Fonts'], ['media', 'Media'], ['other', 'Other']];
   function renderWeights(files) {
     const w = SiteDetect.weights(files);
     const ul = fill('weightList', []);
@@ -232,7 +232,7 @@
       ul.append(li);
     }
     const total = node('li', null, 'total');
-    total.append(node('span', 'মোট · Total', 'k'), node('span', null, 'meter blank'), node('span', fmt(w.total), 'v'));
+    total.append(node('span', 'Total', 'k'), node('span', null, 'meter blank'), node('span', fmt(w.total), 'v'));
     ul.append(total);
     weightsBox.hidden = false;
   }
@@ -266,7 +266,7 @@
       for (const f of WpTheme.build(lastResult, fields)) zip.file(f.path, f.data);
       save(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), fields.slug + '.zip');
     } catch (e) {
-      fail('থিম তৈরি করা যায়নি · Could not build the theme: ' + (e && e.message));
+      fail('Could not build the theme: ' + (e && e.message));
     } finally { button.disabled = false; }
   }
 
@@ -280,7 +280,7 @@
     busy = true; go.disabled = true; cancel.hidden = false;
     controller = new AbortController();
     const signal = controller.signal;
-    show('শুরু হচ্ছে · Starting', url, null);
+    show('Starting', url, null);
     try {
       await Promise.all([ready, shimReady]);
       await openSession(false);
@@ -296,28 +296,28 @@
       const result = await engine.run(url, {
         signal,
         onProgress: p => {
-          const counts = p.pages + ' পেজ · ' + p.assets + ' ফাইল · ' + fmt(p.bytes) + (p.failed ? ' · ' + p.failed + ' ব্যর্থ' : '');
+          const counts = p.pages + ' pages · ' + p.assets + ' files · ' + fmt(p.bytes) + (p.failed ? ' · ' + p.failed + ' failed' : '');
           if (p.phase === 'scanned') return;
-          if (p.phase === 'pages') show('পেজ খোঁজা হচ্ছে · Finding pages', counts, null);
-          else if (p.phase === 'assets') show('ফাইল নামানো হচ্ছে · Downloading files', counts, null);
-          else show('জিপ তৈরি হচ্ছে · Building ZIP', counts, 100);
+          if (p.phase === 'pages') show('Discovering pages', counts, null);
+          else if (p.phase === 'assets') show('Downloading files', counts, null);
+          else show('Building ZIP', counts, 100);
           current.textContent = p.current ? p.current.slice(0, 140) : '';
         },
         // Only the offline-HTML engine scans first; the exact build goes straight to download.
         onScanned: async scan => {
           renderReport(scan, single);
-          show('স্ক্যান শেষ · Scan finished', scan.pages.length + ' পেজ · ' + fmt(scan.bytes) + ' — রিপোর্ট দেখে ডাউনলোড করুন', 100);
+          show('Scan complete', scan.pages.length + ' pages · ' + fmt(scan.bytes) + ' scanned — review the report and download', 100);
           current.textContent = '';
           await waitForChoice(signal);
           download.hidden = true; $('reportCancel').hidden = true;
-          show('ফাইল নামানো হচ্ছে · Downloading files', '', null);
+          show('Downloading files', '', null);
         }
       });
       current.textContent = '';
-      const blob = await SiteMirror.toZip(JSZip, result, pct => show('জিপ তৈরি হচ্ছে · Building ZIP', Math.round(pct) + '%', pct));
+      const blob = await SiteMirror.toZip(JSZip, result, pct => show('Building ZIP', Math.round(pct) + '%', pct));
       lastBlob = blob; lastName = SiteMirror.zipName(result.report.source);
       const t = result.report.totals;
-      show((mode === 'exact' ? 'সেভ হয়েছে · Saved (Exact Next.js build)' : 'সেভ হয়েছে · Saved'), t.pages + ' পেজ · ' + t.assets + ' ফাইল · ' + fmt(blob.size) + (t.failed ? ' · ' + t.failed + ' ফাইল আনা যায়নি' : ''), 100);
+      show((mode === 'exact' ? 'Saved (Exact Next.js build)' : 'Saved'), t.pages + ' pages · ' + t.assets + ' files · ' + fmt(blob.size) + (t.failed ? ' · ' + t.failed + ' files could not be fetched' : ''), 100);
       if (result.report.warnings.length) {
         for (const w of result.report.warnings) notes.appendChild(node('li', w));
         notes.hidden = false;
@@ -329,8 +329,8 @@
       if (mode !== 'exact') showThemePanel(result);
     } catch (e) {
       statusBox.hidden = true;
-      if (e && e.name === 'AbortError') fail('বাতিল করা হয়েছে · Cancelled');
-      else fail((e && e.message ? e.message : 'সেভ করা যায়নি') + (/failed to fetch|networkerror|load failed/i.test(String(e && e.message)) ? ' — সাইটটি ব্রাউজার থেকে আনা যায়নি; Chrome এক্সটেনশন ব্যবহার করুন।' : ''));
+      if (e && e.name === 'AbortError') fail('Cancelled');
+      else fail((e && e.message ? e.message : 'Could not save the website') + (/failed to fetch|networkerror|load failed/i.test(String(e && e.message)) ? ' — the site could not be fetched from this browser. Try the Chrome extension.' : ''));
     } finally {
       busy = false; go.disabled = false; cancel.hidden = true; controller = null; proceed = null; current.textContent = '';
       download.hidden = true; $('reportCancel').hidden = true;
@@ -372,7 +372,7 @@
       }
       save(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), 'website-downloader-extension.zip');
     } catch (e) {
-      fail('এক্সটেনশন জিপ তৈরি করা যায়নি: ' + e.message);
+      fail('Could not create the extension ZIP: ' + e.message);
     } finally { button.disabled = false; }
   }
 })();

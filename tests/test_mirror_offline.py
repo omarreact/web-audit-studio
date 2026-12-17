@@ -124,7 +124,7 @@ def test_homepage_downloads_pixel_identical_offline_copy(servers, tmp_path):
         d.value.save_as(target)
         assert d.value.suggested_filename == '127.0.0.1.zip'
         page.wait_for_selector('#again:not([hidden])')
-        assert '3 পেজ' in page.inner_text('#statusDetail')
+        assert '3 pages' in page.inner_text('#statusDetail')
         folder = tmp_path / 'site'
         zipfile.ZipFile(target).extractall(folder)
         assert_offline_identical(browser, folder)

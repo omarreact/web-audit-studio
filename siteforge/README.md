@@ -1,6 +1,6 @@
 # PIN SiteForge
 
-Public app: https://save.pincodeit.com/
+Public app: https://save.pincodeit.com/siteforge/
 
 PIN SiteForge turns one authorized public page, or an HTML zip with `index.html`, into an installable WordPress block theme.
 
@@ -18,7 +18,7 @@ PIN SiteForge turns one authorized public page, or an HTML zip with `index.html`
    - `screenshot.png`
 5. Download an installable theme zip, or a package with `website-content.json`, `website-content.xml`, `design-system.json` and `conversion-report.json`.
 
-The old one-step HTML zip is still available as “শুধু HTML জিপ”.
+The one-step HTML ZIP download is also available.
 
 ## Architecture baseline
 

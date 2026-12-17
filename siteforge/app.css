@@ -8,7 +8,7 @@
   --brand: #1f6f6a;
   --forge: #e7a23a;
   --danger: #e26670;
-  --sans: "Noto Sans Bengali", "Segoe UI", sans-serif;
+  --sans: "Inter", "Segoe UI", sans-serif;
 }
 :root.light {
   color-scheme: light;
@@ -58,3 +58,5 @@ fieldset { border: 1px solid var(--line); border-radius: 0.8rem; margin-top: 0.8
 .swatches i { width: 1.4rem; height: 1.4rem; border-radius: 99px; display: block; border: 1px solid var(--line); }
 #checks { padding-left: 1.1rem; }
 @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+
+.site-nav{width:min(46rem,calc(100% - 2rem));margin:0 auto .6rem;display:flex;gap:.5rem;flex-wrap:wrap}.site-nav a{border:1px solid var(--line);border-radius:.65rem;padding:.4rem .65rem;color:var(--muted);font-size:.84rem;text-decoration:none}.site-nav a:hover,.site-nav a:focus-visible{color:var(--ink);border-color:var(--forge)}.turnstile{width:min(46rem,calc(100% - 2rem));margin:1rem auto}.turnstile[hidden]{display:none}

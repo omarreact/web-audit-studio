@@ -9,7 +9,12 @@ import { status } from './src/proxy.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const out = join(here, 'public');
-const PAGES = 'https://omarreact.github.io/web-audit-studio/';
+const SITE_ORIGIN = 'https://save.pincodeit.com';
+const PUBLIC_PAGES = [
+  'tools.html', 'api-intelligence.html', 'studio.html', 'website-audit.html',
+  'ai-analysis.html', 'website-editor.html', 'html-converter.html',
+  'wordpress-converter.html', 'nextjs-converter.html', 'website-export.html', 'siteforge/index.html', '404.html'
+];
 const COPY = ['favicon.svg', 'assets/save-glass.css', 'assets/save-ui.js', 'assets/exact-next.js', 'assets/mirror-core.js', 'assets/offline-shim.js', 'assets/site-detect.js', 'assets/wp-theme.js',
   'vendor/jszip.min.js'];
 
@@ -33,6 +38,17 @@ function jsonc(text) {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
+// Publish the complete product on this domain, not just the downloader landing page.
+// Tool pages depend on the shared application assets and vendor bundle.
+cpSync(join(root, 'assets'), join(out, 'assets'), { recursive: true });
+cpSync(join(root, 'vendor'), join(out, 'vendor'), { recursive: true });
+for (const page of PUBLIC_PAGES) write(page, read(page));
+
+// SiteForge is a standalone browser app. Publish only its runtime files, not tests or worker source.
+for (const file of ['app.css', 'app.js', 'compile.js']) write('siteforge/assets/' + file, read('siteforge/' + file));
+write('siteforge/favicon.svg', read('siteforge/favicon.svg'));
+write('siteforge/vendor/jszip.min.js', read('vendor/jszip.min.js'));
+
 // Proxy settings ship as a static file, so loading the page costs no Worker call.
 // The session flag follows the public site key; the owner sets both secrets together with it.
 const vars = jsonc(readFileSync(join(here, 'wrangler.jsonc'), 'utf8')).vars || {};
@@ -54,7 +70,6 @@ write('assets/save.js', saveJs);
 versions['assets/save.js'] = hash(saveJs);
 
 let html = read('index.html');
-for (const page of ['tools.html', 'api-intelligence.html', 'studio.html']) html = html.split('href="' + page + '"').join('href="' + PAGES + page + '"');
 html = html.replace('<script src="vendor/jszip.min.js"></script>', '<script src="assets/site-config.js"></script>\n  <script src="vendor/jszip.min.js"></script>');
 for (const [p, v] of Object.entries(versions)) {
   if (!/^(assets|vendor)\//.test(p)) continue;
@@ -65,6 +80,20 @@ for (const p of ['assets/site-config.js', 'assets/save.js', 'assets/save-glass.c
 }
 write('index.html', html);
 
+// Publish crawler discovery files for the complete tool suite.
+write('robots.txt', [
+  'User-agent: *',
+  'Allow: /',
+  'Disallow: /api/',
+  'Sitemap: ' + SITE_ORIGIN + '/sitemap.xml'
+].join(String.fromCharCode(10)));
+const sitemapPaths = ['/', ...PUBLIC_PAGES.filter(page => page !== '404.html').map(page => page === 'siteforge/index.html' ? '/siteforge/' : '/' + page)];
+const sitemap = '<?xml version="1.0" encoding="UTF-8"?>' +
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+  sitemapPaths.map(path => '<url><loc>' + SITE_ORIGIN + path + '</loc></url>').join('') +
+  '</urlset>';
+write('sitemap.xml', sitemap);
+
 cpSync(join(root, 'extension'), join(out, 'extension'), { recursive: true });
 
 write('_headers', [
@@ -73,11 +102,11 @@ write('_headers', [
   '  Referrer-Policy: strict-origin-when-cross-origin',
   '  X-Content-Type-Options: nosniff',
   '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
-  "  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://challenges.cloudflare.com https://static.cloudflareinsights.com; worker-src 'self' blob: data:; frame-src https://challenges.cloudflare.com; connect-src 'self' https://cdnjs.cloudflare.com https://cloudflareinsights.com; font-src 'self' data: https://cdnjs.cloudflare.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   '/assets/*',
-  '  Cache-Control: public, max-age=31536000, immutable',
+  '  Cache-Control: public, max-age=3600, must-revalidate',
   '/vendor/*',
-  '  Cache-Control: public, max-age=31536000, immutable',
+  '  Cache-Control: public, max-age=3600, must-revalidate',
   ''
 ].join('\n'));
 

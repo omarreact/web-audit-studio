@@ -33,8 +33,8 @@
     var raw = document.getElementById("url").value.trim();
     var pageUrl;
     try { pageUrl = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw); }
-    catch (error) { return fail("লিংকটি ঠিক নয়"); }
-    if (pageUrl.protocol !== "http:" && pageUrl.protocol !== "https:") return fail("শুধু http বা https চলবে");
+    catch (error) { return fail("Enter a valid website URL."); }
+    if (pageUrl.protocol !== "http:" && pageUrl.protocol !== "https:") return fail("Only HTTP and HTTPS URLs are supported.");
     analyzeUrl(pageUrl.href);
   });
 
@@ -74,20 +74,83 @@
     bar.style.width = percent + "%";
   }
 
+  var siteConfig = window.SITE_SAVE_CONFIG && typeof window.SITE_SAVE_CONFIG === "object" ? window.SITE_SAVE_CONFIG : {};
+  var turnstileBox = document.getElementById("turnstile");
+  var turnstileLoad = null, turnstileWidget = null, sessionReady = false, sessionPending = null;
+  function needsSession() { return !!(siteConfig.session && siteConfig.turnstileSiteKey); }
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    if (!turnstileLoad) turnstileLoad = new Promise(function (resolve, reject) {
+      window.siteForgeTurnstileReady = function () { resolve(window.turnstile); };
+      var script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=siteForgeTurnstileReady";
+      script.async = true;
+      script.onerror = function () { turnstileLoad = null; reject(new Error("Human verification could not be loaded.")); };
+      document.head.appendChild(script);
+    });
+    return turnstileLoad;
+  }
+  function openSession(force) {
+    if (!needsSession() || (sessionReady && !force)) return Promise.resolve();
+    if (sessionPending) return sessionPending;
+    sessionPending = loadTurnstile().then(function (turnstile) {
+      turnstileBox.hidden = false;
+      return new Promise(function (resolve, reject) {
+        var verify = function (token) {
+          fetch("/api/session", { method: "POST", credentials: "same-origin",
+            headers: { "content-type": "application/json" }, body: JSON.stringify({ token: token }) })
+            .then(function (response) {
+              return response.json().catch(function () { return null; }).then(function (body) {
+                if (!response.ok) throw new Error((body && body.detail) || "Could not start a secure capture session.");
+                sessionReady = true; turnstileBox.hidden = true; resolve();
+              });
+            }).catch(reject);
+        };
+        var options = { sitekey: siteConfig.turnstileSiteKey, action: "scan", execution: "execute",
+          appearance: "interaction-only", callback: verify,
+          "before-interactive-callback": function () { turnstileBox.scrollIntoView({ block: "center", behavior: "smooth" }); },
+          "error-callback": function () { reject(new Error("Human verification failed.")); } };
+        if (turnstileWidget == null) turnstileWidget = turnstile.render(turnstileBox, options);
+        else turnstile.reset(turnstileWidget);
+        turnstile.execute(turnstileWidget);
+      });
+    }).finally(function () { sessionPending = null; });
+    return sessionPending;
+  }
+  function proxyRequest(url, kind, retried) {
+    return openSession(!!retried).then(function () {
+      return fetch("/api/proxy?url=" + encodeURIComponent(url), {
+        credentials: "same-origin", headers: { "x-mirror-kind": kind }
+      });
+    }).then(function (response) {
+      if (response.status === 401 && needsSession() && !retried) {
+        sessionReady = false; return proxyRequest(url, kind, true);
+      }
+      return response;
+    });
+  }
+  function fetchProxy(url, kind) {
+    return proxyRequest(url, kind, false).then(function (response) {
+      if (!response.ok) return response.json().catch(function () { return null; }).then(function (body) {
+        throw new Error((body && body.detail) || "The capture proxy rejected this request (HTTP " + response.status + ").");
+      });
+      var upstreamStatus = Number(response.headers.get("x-upstream-status") || 200);
+      var contentType = response.headers.get("x-upstream-type") || "";
+      var finalUrl = response.headers.get("x-final-url") || url;
+      if (upstreamStatus >= 400) throw new Error("The website returned HTTP " + upstreamStatus + ".");
+      return response.arrayBuffer().then(function (buffer) {
+        return { status: upstreamStatus, contentType: contentType, finalUrl: finalUrl, buffer: buffer };
+      });
+    });
+  }
+
   function analyzeUrl(pageUrl) {
-    errorBox.hidden = true;
-    done.hidden = true;
-    meta.hidden = false;
-    progress("পেজ পড়া হচ্ছে", 15);
-    fetch("/api/inspect?url=" + encodeURIComponent(pageUrl))
-      .then(function (response) { return response.json().then(function (data) { return { response: response, data: data }; }); })
-      .then(function (payload) {
-        if (!payload.response.ok) throw new Error(payload.data.error || "পেজটি আনা যায়নি");
-        if (payload.data.status >= 400) throw new Error("সাইটটি HTTP " + payload.data.status + " দিয়েছে");
-        return collectRemote(payload.data.html, payload.data.finalUrl || pageUrl);
-      })
-      .then(showSource)
-      .catch(function (error) { fail(error.message || "বিশ্লেষণ হয়নি"); });
+    errorBox.hidden = true; done.hidden = true; meta.hidden = false;
+    progress("Fetching website page", 15);
+    fetchProxy(pageUrl, "page").then(function (payload) {
+      if (!/html|xhtml/i.test(payload.contentType)) throw new Error("The URL did not return an HTML page.");
+      return collectRemote(new TextDecoder().decode(payload.buffer), payload.finalUrl || pageUrl);
+    }).then(showSource).catch(function (error) { fail(error.message || "Could not analyze the website."); });
   }
 
   function collectRemote(html, pageUrl) {
@@ -106,27 +169,22 @@
     doc.querySelectorAll("link[rel='stylesheet'][href], img[src]").forEach(function (node) {
       add(node.getAttribute("href") || node.getAttribute("src"));
     });
-    progress("অ্যাসেট আনা হচ্ছে", 40);
+    progress("Fetching website assets", 40);
     var css = "";
     var images = [];
     var index = 0;
     function next() {
       var item = urls[index++];
       if (!item) return Promise.resolve({ html: html, pageUrl: pageUrl, css: css, images: images, doc: doc });
-      return fetch("/api/asset?url=" + encodeURIComponent(item))
-        .then(function (response) {
-          if (!response.ok) return;
-          var type = response.headers.get("content-type") || "";
-          var finalUrl = response.headers.get("x-final-url") || item;
-          return response.arrayBuffer().then(function (buffer) {
-            if (!buffer.byteLength || buffer.byteLength > 1500000) return;
-            if (/text\/css/i.test(type)) css += "\n" + new TextDecoder().decode(buffer);
-            else if (/^image\//i.test(type) || /svg/i.test(type)) images.push({ url: item, name: finalUrl, contentType: type, bytes: buffer });
-          });
-        })
+      return fetchProxy(item, "asset").then(function (payload) {
+        var type = payload.contentType || "", buffer = payload.buffer;
+        if (!buffer.byteLength || buffer.byteLength > 1500000) return;
+        if (/text\/css/i.test(type)) css += "\n" + new TextDecoder().decode(buffer);
+        else if (/^image\//i.test(type) || /svg/i.test(type)) images.push({ url: item, name: payload.finalUrl || item, contentType: type, bytes: buffer });
+      })
         .catch(function () {})
         .then(function () {
-          progress("অ্যাসেট আনা হচ্ছে", 40 + Math.round((index / urls.length) * 40));
+          progress("Fetching website assets", 40 + Math.round((index / urls.length) * 40));
           return next();
         });
     }
@@ -137,11 +195,11 @@
     errorBox.hidden = true;
     done.hidden = true;
     meta.hidden = false;
-    progress("জিপ পড়া হচ্ছে", 20);
-    if (file.size > 20 * 1024 * 1024) return fail("জিপ ২০ মেগাবাইটের বেশি");
+    progress("Reading ZIP archive", 20);
+    if (file.size > 20 * 1024 * 1024) return fail("The ZIP archive exceeds the 20 MB limit.");
     JSZip.loadAsync(file).then(function (zip) {
       var htmlName = Object.keys(zip.files).find(function (name) { return /(^|\/)index\.html?$/i.test(name); });
-      if (!htmlName) throw new Error("index.html পাওয়া যায়নি");
+      if (!htmlName) throw new Error("The archive does not contain index.html.");
       var root = htmlName.split("/").slice(0, -1).join("/");
       return zip.file(htmlName).async("string").then(function (html) {
         var css = "";
@@ -164,7 +222,7 @@
           return { html: html, pageUrl: "", css: css, images: images };
         });
       });
-    }).then(showSource).catch(function (error) { fail(error.message || "জিপ পড়া যায়নি"); });
+    }).then(showSource).catch(function (error) { fail(error.message || "Could not read the ZIP archive."); });
   }
 
   function showSource(next) {
@@ -185,7 +243,7 @@
       chip.title = color;
       swatches.appendChild(chip);
     });
-    progress("তথ্য বসান, তারপর থিম তৈরি করুন। CSS নিয়ম: " + (colors.css ? "পাওয়া গেছে" : "কম"), 100);
+    progress("Review the details, then generate the theme. CSS rules: " + (colors.css ? "detected" : "limited"), 100);
   }
 
   function themeInput() {
@@ -204,8 +262,8 @@
   }
 
   function generate() {
-    if (!source) return fail("আগে একটি সাইট দিন");
-    progress("থিম কম্পাইল হচ্ছে", 80);
+    if (!source) return fail("Load or upload a website first.");
+    progress("Compiling WordPress theme", 80);
     var doc = new DOMParser().parseFromString(source.html, "text/html");
     Promise.resolve(SiteForge.compileTheme(doc, {
       pageUrl: source.pageUrl,
@@ -223,18 +281,18 @@
       packZip = zips.pack;
       meta.hidden = true;
       done.hidden = false;
-      document.getElementById("doneTitle").textContent = result.files[0] ? themeInput().name : "থিম তৈরি হয়েছে";
+      document.getElementById("doneTitle").textContent = result.files[0] ? themeInput().name : "Theme generated";
       var mapped = result.report.mapped;
-      document.getElementById("doneDetail").textContent = mapped.heading + " হেডিং · " + mapped.paragraph + " অনুচ্ছেদ · " + mapped.image + " ছবি · " + mapped.customHtml + " কাস্টম HTML। ভিজ্যুয়াল স্কোর মাপা হয়নি।";
+      document.getElementById("doneDetail").textContent = mapped.heading + " headings · " + mapped.paragraph + " paragraphs · " + mapped.image + " images · " + mapped.customHtml + " custom HTML blocks. Visual fidelity has not been measured.";
       var list = document.getElementById("checks");
       list.innerHTML = "";
       result.report.checks.forEach(function (check) {
         var item = document.createElement("li");
-        item.textContent = (check.pass ? "ঠিক আছে" : "বাকি") + " — " + check.id + (check.note ? " (" + check.note + ")" : "");
+        item.textContent = (check.pass ? "Passed" : "Needs review") + " — " + check.id + (check.note ? " (" + check.note + ")" : "");
         list.appendChild(item);
       });
-      progress("তৈরি", 100);
-    }).catch(function (error) { fail(error.message || "থিম তৈরি হয়নি"); });
+      progress("Complete", 100);
+    }).catch(function (error) { fail(error.message || "Could not generate the theme."); });
   }
 
   function zipTheme(compiled) {

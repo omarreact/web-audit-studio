@@ -47,13 +47,12 @@ const modes=[
 ];
 function generate(source,entry){
   const [slug,title,description,mode]=entry;
-  const nav=`<nav class="tool-nav" aria-label="Tools"><a href="index.html">Downloader</a><a href="tools.html">All tools</a><a href="studio.html">Full workspace</a><a href="api-intelligence.html">API Intelligence</a></nav>`;
   return source.replace('<html lang="en" class="dark">',`<html lang="en" class="dark" data-tool="${mode}">`)
-    .replace('<title>Web Audit Studio — Full Stack Migrator</title>',`<title>${title} | Web Audit Studio</title>`)
+    .replace('<title>Web Audit Studio — Full Workspace</title>',`<title>${title} | Web Audit Studio</title>`)
     .replace('<link rel="stylesheet" href="assets/app.css">','<link rel="stylesheet" href="assets/app.css">\n<link rel="stylesheet" href="assets/tool-pages.css">')
-    .replace('Web Audit Studio <span class="text-sky-400">/ Full Stack Migrator</span>',`Web Audit Studio <span class="text-sky-400">/ ${title}</span>`)
+    .replace('Web Audit Studio <span class="text-sky-400">/ Full Workspace</span>',`Web Audit Studio <span class="text-sky-400">/ ${title}</span>`)
     .replace('Public frontend reconnaissance · offline exports · editable workspace',description)
-    .replace('<main class="max-w-[1920px] mx-auto p-3 md:p-5 space-y-4">',`<main class="max-w-[1920px] mx-auto p-3 md:p-5 space-y-4">\n${nav}\n<p class="tool-note">Load a permitted website, demo or authorized ZIP on this page. Each page has its own in-memory session; transfer captures via ZIP rather than expecting unsaved edits to follow links.</p>`)
+    .replace('<main class="max-w-[1920px] mx-auto p-3 md:p-5 space-y-4">',`<main class="max-w-[1920px] mx-auto p-3 md:p-5 space-y-4">\n<p class="tool-note">Load a permitted website, demo or authorized ZIP on this page. Each page has its own in-memory session; transfer captures via ZIP rather than expecting unsaved edits to follow links.</p>`)
     .replace('<div class="grid lg:grid-cols-[1fr_350px] gap-4">','<div id="toolStack" class="grid lg:grid-cols-[1fr_350px] gap-4">')
     .replace('<section class="surface rounded-xl overflow-hidden"><div class="px-4 py-3','<section id="toolWorkspace" class="surface rounded-xl overflow-hidden"><div class="px-4 py-3')
     .replace('<section class="surface rounded-xl p-4 md:p-5"><div class="flex justify-between gap-3 flex-wrap items-start">','<section id="toolExports" class="surface rounded-xl p-4 md:p-5"><div class="flex justify-between gap-3 flex-wrap items-start">')
